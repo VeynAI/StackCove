@@ -1,0 +1,783 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		038F08C8246BFFC419427CC9 /* StackCoveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF0F6261BD6EDF889822FB9 /* StackCoveTests.swift */; };
+		09DB7D14C3D356FCEAF465F5 /* LibraryIconImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1686EA18110D34CE9568A3D0 /* LibraryIconImport.swift */; };
+		0AE88D09767FDFE6DD4BEBD2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 971092DA7477124714FB7517 /* PrivacyInfo.xcprivacy */; };
+		1A43E2409A02FD5622DB1730 /* StoreArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = E48CD0DDD881507BA5E254E5 /* StoreArtwork.swift */; };
+		1ECD92753264E9E36D7007FA /* PairedIconIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A9682C294B2AE1E0504DDC /* PairedIconIndex.swift */; };
+		29AA8A4C2BD06DC7974DDF85 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 971092DA7477124714FB7517 /* PrivacyInfo.xcprivacy */; };
+		3484978034624ED6108E087F /* EditorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D416E0B30D320802D7CCB7E /* EditorUITests.swift */; };
+		36F3DB3A9CCBBF8E0C69358B /* PairedIndexImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A2553ACA87B2A6DA84CF1A /* PairedIndexImport.swift */; };
+		3B3AFA74CDFF3E9819B6C304 /* StoreIconInteractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCA826AD0143636335FE3D62 /* StoreIconInteractionTests.swift */; };
+		3E22C220D34A0070FCB2B6FF /* CardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCD086BF8F985D542CE3C86 /* CardConfiguration.swift */; };
+		54A1C5D478C9BB3205178C34 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = F8DE391BB775A0D811AA8D1F /* LICENSE */; };
+		5C276F4B2670949390412909 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2AB43142D7EB574BC20C7145 /* Assets.xcassets */; };
+		6C1704633E4651AFE0D18501 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2AB43142D7EB574BC20C7145 /* Assets.xcassets */; };
+		785B7D918889BCB7CD8FFB57 /* StackCoveIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = D3E0D7F322EBD7FB76864AD7 /* StackCoveIcon.icon */; };
+		7B2C65F151CC2558A51292FF /* StackCoveApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A53838B1B81943954801DF50 /* StackCoveApp.swift */; };
+		8E7FCC8E35CDB0EFC3463404 /* CardFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A854DD3003C237AC4A7524 /* CardFace.swift */; };
+		997FE2652E1EAE1C8AA4339E /* StackEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2B3B932C3162B14C97BB336 /* StackEditor.swift */; };
+		9B2CFFFAD559E46376C10798 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 44DAF870A169AEF3EC463B65 /* InfoPlist.strings */; };
+		9E1298A0B32D9EB9A1243555 /* PairedIconIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A9682C294B2AE1E0504DDC /* PairedIconIndex.swift */; };
+		A0352266B25487FA654BD55D /* CardFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A854DD3003C237AC4A7524 /* CardFace.swift */; };
+		A320B304421C439712711547 /* StackLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49E0E31133BFC4C819452C41 /* StackLibrary.swift */; };
+		A9DEE5FD6D68DA99662C7C36 /* StackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F57FAC07661F75DEB1826D /* StackModel.swift */; };
+		AA36CF78357D5F1FDA553287 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4983DDF00F0AEF3D624A112A /* Localizable.strings */; };
+		B1C9DFEE46EE16EA2C6FE62D /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4983DDF00F0AEF3D624A112A /* Localizable.strings */; };
+		B6D778DDAC735B181D94B54F /* TestCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F3FF205B2E4BF45157E3F3 /* TestCleanup.swift */; };
+		B8827EDD76D7527C11EBAFA8 /* SetupGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC38F594A9B83028F3DDBD88 /* SetupGuide.swift */; };
+		BC42CBB903EBC445373C8B0D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 44DAF870A169AEF3EC463B65 /* InfoPlist.strings */; };
+		CAD0314ED5A03F05720E254C /* StoreArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = E48CD0DDD881507BA5E254E5 /* StoreArtwork.swift */; };
+		D0ECE3A1D793F10952CBC917 /* StackCoveWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 17CC975BEA5BCB141989A412 /* StackCoveWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		DBBA4562C8EED862672D8195 /* StoreArtworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5BB34C7B3764C894DABC73 /* StoreArtworkTests.swift */; };
+		EF73FCAE4F824EA49565D013 /* StackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F57FAC07661F75DEB1826D /* StackModel.swift */; };
+		F54162009DAE9942F8709FDD /* StackCoveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE1C16ED8FCB0AAD681A8DE /* StackCoveWidget.swift */; };
+		FDEA61C4044B873D0BFB2CB1 /* PairedIconIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887708CB4C3C81F8DD1E9986 /* PairedIconIndexTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		149D3BD07C7229500AFF30E6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 29A4200D993EC53B109F925A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3526828AB602A75B1A5889FE;
+			remoteInfo = StackCove;
+		};
+		A1850B0CB6BA22F0C1C14D0F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 29A4200D993EC53B109F925A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2DE108DA355F83EB0ADAE8A9;
+			remoteInfo = StackCoveWidget;
+		};
+		F22309AF42B2B03810A879B0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 29A4200D993EC53B109F925A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3526828AB602A75B1A5889FE;
+			remoteInfo = StackCove;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4BB4E718CCF87492E6097AB0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D0ECE3A1D793F10952CBC917 /* StackCoveWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		1686EA18110D34CE9568A3D0 /* LibraryIconImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryIconImport.swift; sourceTree = "<group>"; };
+		17CC975BEA5BCB141989A412 /* StackCoveWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = StackCoveWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D416E0B30D320802D7CCB7E /* EditorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorUITests.swift; sourceTree = "<group>"; };
+		251E955366F61FF082108151 /* StackCove.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StackCove.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		29FD5E4E9D817027D8EFD43E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		2AB43142D7EB574BC20C7145 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		37A854DD3003C237AC4A7524 /* CardFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFace.swift; sourceTree = "<group>"; };
+		47D582A03EFB9BE1244CE338 /* StackCoveUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = StackCoveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4983DDF00F0AEF3D624A112A /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		49E0E31133BFC4C819452C41 /* StackLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackLibrary.swift; sourceTree = "<group>"; };
+		4AE1C16ED8FCB0AAD681A8DE /* StackCoveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackCoveWidget.swift; sourceTree = "<group>"; };
+		887708CB4C3C81F8DD1E9986 /* PairedIconIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairedIconIndexTests.swift; sourceTree = "<group>"; };
+		8CF0F6261BD6EDF889822FB9 /* StackCoveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackCoveTests.swift; sourceTree = "<group>"; };
+		959A0556367AB50048191D57 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		971092DA7477124714FB7517 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A2B3B932C3162B14C97BB336 /* StackEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackEditor.swift; sourceTree = "<group>"; };
+		A3A9682C294B2AE1E0504DDC /* PairedIconIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairedIconIndex.swift; sourceTree = "<group>"; };
+		A53838B1B81943954801DF50 /* StackCoveApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackCoveApp.swift; sourceTree = "<group>"; };
+		A6F3FF205B2E4BF45157E3F3 /* TestCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestCleanup.swift; sourceTree = "<group>"; };
+		C0F57FAC07661F75DEB1826D /* StackModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackModel.swift; sourceTree = "<group>"; };
+		CDCD086BF8F985D542CE3C86 /* CardConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardConfiguration.swift; sourceTree = "<group>"; };
+		D3E0D7F322EBD7FB76864AD7 /* StackCoveIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = StackCoveIcon.icon; sourceTree = "<group>"; };
+		D4510DF9284D76E08FF4F6A7 /* StackCoveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = StackCoveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DC38F594A9B83028F3DDBD88 /* SetupGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuide.swift; sourceTree = "<group>"; };
+		E48CD0DDD881507BA5E254E5 /* StoreArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreArtwork.swift; sourceTree = "<group>"; };
+		ED5BB34C7B3764C894DABC73 /* StoreArtworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreArtworkTests.swift; sourceTree = "<group>"; };
+		F3A2553ACA87B2A6DA84CF1A /* PairedIndexImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairedIndexImport.swift; sourceTree = "<group>"; };
+		F8DE391BB775A0D811AA8D1F /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		FCA826AD0143636335FE3D62 /* StoreIconInteractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreIconInteractionTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		03C7D9599F4D31DBE654051E /* branding */ = {
+			isa = PBXGroup;
+			children = (
+				D3E0D7F322EBD7FB76864AD7 /* StackCoveIcon.icon */,
+			);
+			path = branding;
+			sourceTree = "<group>";
+		};
+		1DF04D31210F6EAADD56A286 /* app */ = {
+			isa = PBXGroup;
+			children = (
+				DC38F594A9B83028F3DDBD88 /* SetupGuide.swift */,
+				A53838B1B81943954801DF50 /* StackCoveApp.swift */,
+				A2B3B932C3162B14C97BB336 /* StackEditor.swift */,
+				49E0E31133BFC4C819452C41 /* StackLibrary.swift */,
+				9DB5AB2D530914E6CE4A654F /* icon_import */,
+			);
+			path = app;
+			sourceTree = "<group>";
+		};
+		391649381B0DAE34831D9443 /* ui_tests */ = {
+			isa = PBXGroup;
+			children = (
+				1D416E0B30D320802D7CCB7E /* EditorUITests.swift */,
+				FCA826AD0143636335FE3D62 /* StoreIconInteractionTests.swift */,
+				A6F3FF205B2E4BF45157E3F3 /* TestCleanup.swift */,
+			);
+			path = ui_tests;
+			sourceTree = "<group>";
+		};
+		59E8E6B9EDFF307C20292720 = {
+			isa = PBXGroup;
+			children = (
+				F8DE391BB775A0D811AA8D1F /* LICENSE */,
+				1DF04D31210F6EAADD56A286 /* app */,
+				03C7D9599F4D31DBE654051E /* branding */,
+				7F40DEC78EE578C4DCF07F58 /* resources */,
+				7D4C7DFCEFDC128B476CDB67 /* shared */,
+				9C0C9DCF3EFA907AF458E63D /* tests */,
+				391649381B0DAE34831D9443 /* ui_tests */,
+				F48416CF6A0F2A36D725C415 /* widget */,
+				EEDE1D28A2D4440DB32CBB4D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7D4C7DFCEFDC128B476CDB67 /* shared */ = {
+			isa = PBXGroup;
+			children = (
+				37A854DD3003C237AC4A7524 /* CardFace.swift */,
+				A3A9682C294B2AE1E0504DDC /* PairedIconIndex.swift */,
+				C0F57FAC07661F75DEB1826D /* StackModel.swift */,
+				E48CD0DDD881507BA5E254E5 /* StoreArtwork.swift */,
+			);
+			path = shared;
+			sourceTree = "<group>";
+		};
+		7F40DEC78EE578C4DCF07F58 /* resources */ = {
+			isa = PBXGroup;
+			children = (
+				2AB43142D7EB574BC20C7145 /* Assets.xcassets */,
+				4983DDF00F0AEF3D624A112A /* Localizable.strings */,
+				971092DA7477124714FB7517 /* PrivacyInfo.xcprivacy */,
+				44DAF870A169AEF3EC463B65 /* InfoPlist.strings */,
+			);
+			path = resources;
+			sourceTree = "<group>";
+		};
+		9C0C9DCF3EFA907AF458E63D /* tests */ = {
+			isa = PBXGroup;
+			children = (
+				887708CB4C3C81F8DD1E9986 /* PairedIconIndexTests.swift */,
+				8CF0F6261BD6EDF889822FB9 /* StackCoveTests.swift */,
+				ED5BB34C7B3764C894DABC73 /* StoreArtworkTests.swift */,
+			);
+			path = tests;
+			sourceTree = "<group>";
+		};
+		9DB5AB2D530914E6CE4A654F /* icon_import */ = {
+			isa = PBXGroup;
+			children = (
+				1686EA18110D34CE9568A3D0 /* LibraryIconImport.swift */,
+				F3A2553ACA87B2A6DA84CF1A /* PairedIndexImport.swift */,
+			);
+			path = icon_import;
+			sourceTree = "<group>";
+		};
+		EEDE1D28A2D4440DB32CBB4D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				251E955366F61FF082108151 /* StackCove.app */,
+				D4510DF9284D76E08FF4F6A7 /* StackCoveTests.xctest */,
+				47D582A03EFB9BE1244CE338 /* StackCoveUITests.xctest */,
+				17CC975BEA5BCB141989A412 /* StackCoveWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F48416CF6A0F2A36D725C415 /* widget */ = {
+			isa = PBXGroup;
+			children = (
+				CDCD086BF8F985D542CE3C86 /* CardConfiguration.swift */,
+				4AE1C16ED8FCB0AAD681A8DE /* StackCoveWidget.swift */,
+			);
+			path = widget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2DE108DA355F83EB0ADAE8A9 /* StackCoveWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8F07BF4BDB71D50EF5A921E4 /* Build configuration list for PBXNativeTarget "StackCoveWidget" */;
+			buildPhases = (
+				A6D362FA078518A76B04756D /* Sources */,
+				B50EA18703280D69C7F3CF94 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StackCoveWidget;
+			packageProductDependencies = (
+			);
+			productName = StackCoveWidget;
+			productReference = 17CC975BEA5BCB141989A412 /* StackCoveWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		34B6420C6CF4585FD55A65C4 /* StackCoveTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1F055921874955839AABC9EF /* Build configuration list for PBXNativeTarget "StackCoveTests" */;
+			buildPhases = (
+				A32E13A5FB53247CDEAD4807 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3B07EDA28395DB15B3C68CBC /* PBXTargetDependency */,
+			);
+			name = StackCoveTests;
+			packageProductDependencies = (
+			);
+			productName = StackCoveTests;
+			productReference = D4510DF9284D76E08FF4F6A7 /* StackCoveTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		3526828AB602A75B1A5889FE /* StackCove */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E31E98098D7B845915C10B3 /* Build configuration list for PBXNativeTarget "StackCove" */;
+			buildPhases = (
+				4890A23CADBB712FAC2A1918 /* Sources */,
+				2F2826622B5B8DECFB53ABF4 /* Resources */,
+				4BB4E718CCF87492E6097AB0 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B5F6AF53C1338228E0252F20 /* PBXTargetDependency */,
+			);
+			name = StackCove;
+			packageProductDependencies = (
+			);
+			productName = StackCove;
+			productReference = 251E955366F61FF082108151 /* StackCove.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F43E5673008CB985D40AE476 /* StackCoveUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 09F905B50A1BAFDCE95695E9 /* Build configuration list for PBXNativeTarget "StackCoveUITests" */;
+			buildPhases = (
+				21CC312110670A2E36BED71B /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5739F357F4D9E3EA0BD93F83 /* PBXTargetDependency */,
+			);
+			name = StackCoveUITests;
+			packageProductDependencies = (
+			);
+			productName = StackCoveUITests;
+			productReference = 47D582A03EFB9BE1244CE338 /* StackCoveUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		29A4200D993EC53B109F925A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					2DE108DA355F83EB0ADAE8A9 = {
+						ProvisioningStyle = Automatic;
+					};
+					34B6420C6CF4585FD55A65C4 = {
+						ProvisioningStyle = Automatic;
+					};
+					3526828AB602A75B1A5889FE = {
+						ProvisioningStyle = Automatic;
+					};
+					F43E5673008CB985D40AE476 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 3526828AB602A75B1A5889FE;
+					};
+				};
+			};
+			buildConfigurationList = EE4C5D20C8959194FDDF0FE6 /* Build configuration list for PBXProject "StackCove" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				"zh-Hans",
+			);
+			mainGroup = 59E8E6B9EDFF307C20292720;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = EEDE1D28A2D4440DB32CBB4D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3526828AB602A75B1A5889FE /* StackCove */,
+				2DE108DA355F83EB0ADAE8A9 /* StackCoveWidget */,
+				34B6420C6CF4585FD55A65C4 /* StackCoveTests */,
+				F43E5673008CB985D40AE476 /* StackCoveUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2F2826622B5B8DECFB53ABF4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C276F4B2670949390412909 /* Assets.xcassets in Resources */,
+				9B2CFFFAD559E46376C10798 /* InfoPlist.strings in Resources */,
+				54A1C5D478C9BB3205178C34 /* LICENSE in Resources */,
+				B1C9DFEE46EE16EA2C6FE62D /* Localizable.strings in Resources */,
+				0AE88D09767FDFE6DD4BEBD2 /* PrivacyInfo.xcprivacy in Resources */,
+				785B7D918889BCB7CD8FFB57 /* StackCoveIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50EA18703280D69C7F3CF94 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6C1704633E4651AFE0D18501 /* Assets.xcassets in Resources */,
+				BC42CBB903EBC445373C8B0D /* InfoPlist.strings in Resources */,
+				AA36CF78357D5F1FDA553287 /* Localizable.strings in Resources */,
+				29AA8A4C2BD06DC7974DDF85 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		21CC312110670A2E36BED71B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3484978034624ED6108E087F /* EditorUITests.swift in Sources */,
+				3B3AFA74CDFF3E9819B6C304 /* StoreIconInteractionTests.swift in Sources */,
+				B6D778DDAC735B181D94B54F /* TestCleanup.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4890A23CADBB712FAC2A1918 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0352266B25487FA654BD55D /* CardFace.swift in Sources */,
+				09DB7D14C3D356FCEAF465F5 /* LibraryIconImport.swift in Sources */,
+				9E1298A0B32D9EB9A1243555 /* PairedIconIndex.swift in Sources */,
+				36F3DB3A9CCBBF8E0C69358B /* PairedIndexImport.swift in Sources */,
+				B8827EDD76D7527C11EBAFA8 /* SetupGuide.swift in Sources */,
+				7B2C65F151CC2558A51292FF /* StackCoveApp.swift in Sources */,
+				997FE2652E1EAE1C8AA4339E /* StackEditor.swift in Sources */,
+				A320B304421C439712711547 /* StackLibrary.swift in Sources */,
+				EF73FCAE4F824EA49565D013 /* StackModel.swift in Sources */,
+				CAD0314ED5A03F05720E254C /* StoreArtwork.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A32E13A5FB53247CDEAD4807 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FDEA61C4044B873D0BFB2CB1 /* PairedIconIndexTests.swift in Sources */,
+				038F08C8246BFFC419427CC9 /* StackCoveTests.swift in Sources */,
+				DBBA4562C8EED862672D8195 /* StoreArtworkTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A6D362FA078518A76B04756D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E22C220D34A0070FCB2B6FF /* CardConfiguration.swift in Sources */,
+				8E7FCC8E35CDB0EFC3463404 /* CardFace.swift in Sources */,
+				1ECD92753264E9E36D7007FA /* PairedIconIndex.swift in Sources */,
+				F54162009DAE9942F8709FDD /* StackCoveWidget.swift in Sources */,
+				A9DEE5FD6D68DA99662C7C36 /* StackModel.swift in Sources */,
+				1A43E2409A02FD5622DB1730 /* StoreArtwork.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3B07EDA28395DB15B3C68CBC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3526828AB602A75B1A5889FE /* StackCove */;
+			targetProxy = 149D3BD07C7229500AFF30E6 /* PBXContainerItemProxy */;
+		};
+		5739F357F4D9E3EA0BD93F83 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3526828AB602A75B1A5889FE /* StackCove */;
+			targetProxy = F22309AF42B2B03810A879B0 /* PBXContainerItemProxy */;
+		};
+		B5F6AF53C1338228E0252F20 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2DE108DA355F83EB0ADAE8A9 /* StackCoveWidget */;
+			targetProxy = A1850B0CB6BA22F0C1C14D0F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		44DAF870A169AEF3EC463B65 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				29FD5E4E9D817027D8EFD43E /* en */,
+				959A0556367AB50048191D57 /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		40D05E97D8CB456697B82D5F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = config/shared.entitlements;
+				INFOPLIST_FILE = config/widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID).widget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6F792ED018042F7BDA257B83 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = config/shared.entitlements;
+				INFOPLIST_FILE = config/widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID).widget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		91612F359419EC6FACB711D5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = StackCoveIcon;
+				CODE_SIGN_ENTITLEMENTS = config/shared.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = config/app.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A70D8A8E466A4323245B475F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID).uitests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = StackCove;
+			};
+			name = Release;
+		};
+		B730CBE6EE78215639898F5B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STACKCOVE_APP_GROUP = "group.$(STACKCOVE_BUNDLE_ID)";
+				STACKCOVE_BUNDLE_ID = org.stackcove.ios;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		CBDBD39C62003BF7F0720A5F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID).tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/StackCove.app/StackCove";
+			};
+			name = Debug;
+		};
+		CC443AF359CC185BE741546B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STACKCOVE_APP_GROUP = "group.$(STACKCOVE_BUNDLE_ID)";
+				STACKCOVE_BUNDLE_ID = org.stackcove.ios;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D0E4C0E7D9B13910EA9D9D3E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID).uitests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = StackCove;
+			};
+			name = Debug;
+		};
+		DDED86949D515BECB1DC8B02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = StackCoveIcon;
+				CODE_SIGN_ENTITLEMENTS = config/shared.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = config/app.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E633F74015DC965BA0473D60 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STACKCOVE_BUNDLE_ID).tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/StackCove.app/StackCove";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		09F905B50A1BAFDCE95695E9 /* Build configuration list for PBXNativeTarget "StackCoveUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0E4C0E7D9B13910EA9D9D3E /* Debug */,
+				A70D8A8E466A4323245B475F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		1F055921874955839AABC9EF /* Build configuration list for PBXNativeTarget "StackCoveTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CBDBD39C62003BF7F0720A5F /* Debug */,
+				E633F74015DC965BA0473D60 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4E31E98098D7B845915C10B3 /* Build configuration list for PBXNativeTarget "StackCove" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DDED86949D515BECB1DC8B02 /* Debug */,
+				91612F359419EC6FACB711D5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8F07BF4BDB71D50EF5A921E4 /* Build configuration list for PBXNativeTarget "StackCoveWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F792ED018042F7BDA257B83 /* Debug */,
+				40D05E97D8CB456697B82D5F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EE4C5D20C8959194FDDF0FE6 /* Build configuration list for PBXProject "StackCove" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC443AF359CC185BE741546B /* Debug */,
+				B730CBE6EE78215639898F5B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 29A4200D993EC53B109F925A /* Project object */;
+}

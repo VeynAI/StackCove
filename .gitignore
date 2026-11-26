@@ -1,0 +1,14 @@
+build/
+delivery/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+.wrangler/
+desktop_ui/node_modules/
+desktop_ui/dist/
+__pycache__/
+*.pyc
+*.mobileprovision
+*.p12
+*.p8
+*.stackcoveindex

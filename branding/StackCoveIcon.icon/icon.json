@@ -1,0 +1,35 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.00000,0.33137,0.41961,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "lagoon.svg",
+          "name": "lagoon",
+          "glass": false
+        },
+        {
+          "image-name": "seafoam.svg",
+          "name": "seafoam",
+          "glass": false
+        },
+        {
+          "image-name": "ivory.svg",
+          "name": "ivory",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

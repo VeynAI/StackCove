@@ -1,0 +1,79 @@
+import SwiftUI
+
+enum AppSelectionGuide {
+    static var instructions: String {
+        if #available(iOS 27, *) {
+            return Copy.text("In Edit Widget, tap a position. Under Get Started, choose Open App…, then search for the app. Picking an app on the first screen shows its actions.",
+                             "在「编辑小组件」中点一个位置。在「开始使用」里点「打开App…」，再搜索要启动的 App。如果看到某个 App 的操作列表，返回上一层，选「打开App…」。")
+        }
+        return Copy.text("You can place cards on this iPhone. Selecting and opening apps from their positions requires iOS 27 or later.",
+                         "这台 iPhone 可以摆放卡片。为卡位选择并启动 App 需要 iOS 27 或更高版本。")
+    }
+}
+
+struct HelperDownloads: View {
+    var body: some View {
+        Section(Copy.text("Download a desktop assistant", "下载桌面助手")) {
+            row("StackCove Mac", detail: Copy.text("Apple silicon", "Apple 芯片"),
+                url: URL(string: "https://stackcove-support.pages.dev/downloads/mac")!)
+            row("StackCove Windows", detail: "Windows x64",
+                url: URL(string: "https://stackcove-support.pages.dev/downloads/windows")!)
+        }
+    }
+
+    private func row(_ name: String, detail: String, url: URL) -> some View {
+        HStack {
+            Link(destination: url) {
+                VStack(alignment: .leading) {
+                    Text(verbatim: name)
+                    Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Copy.text("Download \(name), \(detail)", "下载 \(name)，\(detail)"))
+            ShareLink(item: url) {
+                Image(systemName: "square.and.arrow.up")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(Copy.text("Share download link for \(name)", "分享 \(name) 下载链接"))
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
+struct SetupGuide: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            Section(Copy.text("On your iPhone", "在 iPhone 上操作")) {
+                step("1.circle", Copy.text("Choose a widget size", "选择组件尺寸"), Copy.text("Touch and hold the Home Screen. Choose Edit → Add Widget, then find StackCove and select the size of your card.", "长按主屏幕空白处，选择「编辑」→「添加小组件」，搜索「栈湾」，添加与卡片尺寸一致的组件。"))
+                step("2.circle", Copy.text("Choose its card", "绑定卡片"), Copy.text("Touch and hold the space between icons until the menu appears. Lift your finger, choose Edit Widget, then select a card.", "按住图标之间的空隙，等菜单出现后再松手，点「编辑小组件」并选择卡片。"))
+                step("3.circle", Copy.text("Fill the positions", "为卡位选择 App"), AppSelectionGuide.instructions)
+                if #available(iOS 27, *) {
+                    Text(Copy.text("For device icons, open Device icons in StackCove and import the index exported from your paired iPhone by StackCove Mac or StackCove Windows. Unmatched positions show the selected name and can still launch the app.", "要显示设备图标，请用 Mac 或 Windows 助手从配对的 iPhone 导出索引，在栈湾的「设备图标」中导入。没有匹配的卡位显示所选名称，仍可启动 App。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                step("4.circle", Copy.text("Stack and swipe", "叠放并上下滑动"), Copy.text("Repeat for each remaining card. In Home Screen edit mode, drag a widget onto another of the same size. Set their order in Edit Stack. Turn off Smart Rotate and Widget Suggestions for a fixed set.", "为其余卡片重复添加。编辑主屏幕时，把一个组件拖到另一个同尺寸的组件上，再到「编辑叠放」调整顺序。关闭智能轮换和小组件建议，可保留固定的一组卡片。"))
+            }
+            HelperDownloads()
+            Section {
+                Link(Copy.text("Privacy policy", "隐私政策"), destination: URL(string: "https://stackcove-support.pages.dev/privacy")!)
+                Link(Copy.text("Support", "技术支持"), destination: URL(string: "https://stackcove-support.pages.dev/")!)
+            }
+        }
+        .navigationTitle(Copy.text("Home Screen guide", "桌面添加指南"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(Copy.text("Done", "完成")) { dismiss() }.accessibilityIdentifier("guideDone") } }
+    }
+    private func step(_ symbol: String, _ title: String, _ description: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Color.cove).font(.title3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(description).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }.padding(.vertical, 4)
+    }
+}

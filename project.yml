@@ -1,0 +1,81 @@
+name: StackCove
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 3
+    STACKCOVE_BUNDLE_ID: org.stackcove.ios
+    STACKCOVE_APP_GROUP: group.$(STACKCOVE_BUNDLE_ID)
+    CODE_SIGN_STYLE: Automatic
+targets:
+  StackCove:
+    type: application
+    platform: iOS
+    sources:
+      - app
+      - shared
+      - resources
+      - path: LICENSE
+        buildPhase: resources
+      - path: branding/StackCoveIcon.icon
+        type: file
+        buildPhase: resources
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: 1
+        PRODUCT_BUNDLE_IDENTIFIER: $(STACKCOVE_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: StackCoveIcon
+        INFOPLIST_FILE: config/app.plist
+        CODE_SIGN_ENTITLEMENTS: config/shared.entitlements
+    dependencies:
+      - target: StackCoveWidget
+  StackCoveWidget:
+    type: app-extension
+    platform: iOS
+    sources: [widget, shared, resources]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: 1
+        PRODUCT_BUNDLE_IDENTIFIER: $(STACKCOVE_BUNDLE_ID).widget
+        INFOPLIST_FILE: config/widget.plist
+        CODE_SIGN_ENTITLEMENTS: config/shared.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  StackCoveTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [tests]
+    dependencies:
+      - target: StackCove
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: 1
+        PRODUCT_BUNDLE_IDENTIFIER: $(STACKCOVE_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+  StackCoveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ui_tests]
+    dependencies:
+      - target: StackCove
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: 1
+        PRODUCT_BUNDLE_IDENTIFIER: $(STACKCOVE_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  StackCove:
+    build:
+      targets:
+        StackCove: all
+    test:
+      targets: [StackCoveTests, StackCoveUITests]

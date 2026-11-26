@@ -1,0 +1,131 @@
+import asyncio
+import io
+import json
+import struct
+import tempfile
+import unittest
+from contextlib import asynccontextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+import backend
+import reader
+
+
+@asynccontextmanager
+async def session(value):
+    yield value
+
+
+def phone(serial="test", **overrides):
+    values = {"serial": serial, "is_usb": True, "connection_type": "USB"}
+    return SimpleNamespace(**(values | overrides))
+
+
+class WindowsExportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_device_specific_missing_artwork_is_filtered_without_deduplicating_real_icons(self):
+        def picture(color, note):
+            data = io.BytesIO()
+            metadata = PngInfo()
+            metadata.add_text("note", note)
+            Image.new("RGB", (30, 30), color).save(data, "PNG", pnginfo=metadata)
+            return data.getvalue()
+
+        probes = []
+        shared_real = picture("blue", "legitimate shared icon")
+        async def fetch(bundle):
+            if bundle.startswith("invalid.stackcove."):
+                probes.append(bundle)
+                return picture("gray", bundle)
+            return picture("gray", "same pixels, different encoding") if bundle == "missing" else shared_real
+
+        read = await reader.device_artwork_reader(fetch)
+        self.assertEqual(len(set(probes)), 2)
+        self.assertIsNone(await read("missing"))
+        self.assertEqual(await read("real.a"), shared_real)
+        self.assertEqual(await read("real.b"), shared_real)
+        changing = AsyncMock(side_effect=[picture("gray", ""), shared_real, shared_real])
+        unchecked = await reader.device_artwork_reader(changing)
+        self.assertEqual(await unchecked("real"), shared_real)
+
+    async def test_discovery_filters_network_untrusted_and_ipad(self):
+        async def connect(device, label):
+            self.assertEqual(label, "StackCove Windows")
+            return session(SimpleNamespace(paired=device.serial != "untrusted",
+                all_values={"ProductType": "iPad8,1" if device.serial == "ipad" else "iPhone",
+                            "DeviceName": "测试机"}))
+        devices = [phone("ok"), phone("ipad"), phone("untrusted"), phone("lan", is_usb=False)]
+        with patch.object(reader, "list_devices", AsyncMock(return_value=devices)), patch.object(reader, "connect", connect):
+            self.assertEqual(await backend.devices(), [{"id": "ok", "name": "测试机", "connection": "USB"}])
+
+    async def test_selected_device_full_export_merges_second_source_and_rejects_placeholders(self):
+        data = io.BytesIO()
+        Image.new("RGBA", (200, 200), "teal").save(data, "PNG")
+        png = data.getvalue()
+        spring = SimpleNamespace(get_icon_state=AsyncMock(return_value=[]),
+                                 get_icon_pngdata=AsyncMock(side_effect=lambda key: png if key == "one" else None))
+        client = SimpleNamespace(paired=True, all_values={"ProductType": "iPhone"})
+        apps = SimpleNamespace(browse=AsyncMock(return_value=[{"CFBundleIdentifier": "one", "CFBundleName": "认证"}]))
+        extra = [{"bundleIdentifier": "two", "name": "认证"}, {"bundleIdentifier": "three", "name": "无图"}]
+        async def fetch(bundle_identifier, **args):
+            self.assertFalse(args["allow_placeholder"])
+            return SimpleNamespace(is_placeholder=bundle_identifier == "three", png_data=png)
+        with patch.object(reader, "list_devices", AsyncMock(return_value=[phone()])), \
+             patch.object(reader, "connect", AsyncMock(return_value=session(client))), \
+             patch.object(reader, "InstallationProxyService", return_value=session(apps)), \
+             patch.object(reader, "SpringBoardServicesService", side_effect=lambda _: session(spring)), \
+             patch.object(backend, "UserspaceRsdTunnel", return_value=session(phone_rsd := SimpleNamespace(udid="test"))) as tunnel, \
+             patch.object(backend, "AppServiceService", return_value=session(SimpleNamespace(list_apps=AsyncMock(return_value=extra)))), \
+             patch.object(backend, "IconService", return_value=session(SimpleNamespace(fetch_icon=fetch))) as icons, \
+             tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder, "新索引.stackcoveindex")
+            steps = []
+            result = await backend.export("test", dest, lambda *values: steps.append(values))
+            self.assertEqual(result, {"apps": 3, "icons": 2, "usedDeveloperInventory": True})
+            self.assertEqual(steps[-1], (3, 3, 2))
+            tunnel.assert_called_once_with(serial="test", autopair=False, remotepairing_fallback=False)
+            icons.assert_called_once_with(phone_rsd)
+            with dest.open("rb") as index:
+                self.assertEqual(index.read(8), reader.MAGIC)
+                items = json.loads(index.read(struct.unpack(">I", index.read(4))[0]))["apps"]
+                self.assertEqual([item["name"] for item in items].count("认证"), 2)
+                for item in items:
+                    image = index.read(item["iconBytes"])
+                    if item["bundleID"] == "three":
+                        self.assertFalse(image)
+                    else:
+                        self.assertEqual(Image.open(io.BytesIO(image)).size, (192, 192))
+                self.assertEqual(index.read(), b"")
+
+    async def test_optional_service_unavailable_and_wrong_device(self):
+        @asynccontextmanager
+        async def offline(**kwargs):
+            raise ConnectionError("service unavailable")
+            yield
+        with patch.object(backend, "UserspaceRsdTunnel", offline):
+            async with backend.windows_supplement("target") as (records, fetch):
+                self.assertFalse(records)
+                self.assertIsNone(await fetch("app"))
+        with patch.object(backend, "UserspaceRsdTunnel", return_value=session(SimpleNamespace(udid="other"))):
+            with self.assertRaisesRegex(ValueError, "不一致"):
+                async with backend.windows_supplement("target"):
+                    self.fail("wrong iPhone")
+
+    async def test_failed_or_empty_read_preserves_previous_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder, "existing.stackcoveindex")
+            dest.write_bytes(b"previous")
+            for read, error in [(AsyncMock(return_value=None), ValueError),
+                                (AsyncMock(side_effect=ConnectionError), ConnectionError),
+                                (AsyncMock(side_effect=asyncio.CancelledError), asyncio.CancelledError)]:
+                with self.assertRaises(error):
+                    await reader.write_index([{"bundleID": "one"}], read, dest, require_icons=True)
+                self.assertEqual(dest.read_bytes(), b"previous")
+                self.assertEqual(list(Path(folder).iterdir()), [dest])
+
+
+if __name__ == "__main__":
+    unittest.main()
