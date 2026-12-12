@@ -37,7 +37,7 @@ iconutil -c icns "$iconset" -o "$res/StackCove.icns"
 "$python_bin" "$src/copy_licenses.py" "$res/Licenses"
 arch=$(uname -m)
 xcrun swiftc -O -swift-version 5 -target "$arch-apple-macos14.0" -parse-as-library \
-    "$src/MacHelper.swift" -o "$app/Contents/MacOS/StackCoveMac"
+    "$src/MacHelper.swift" "$src/IndexReader.swift" -o "$app/Contents/MacOS/StackCoveMac"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 # Archive exactly the application; no private device index goes into this package.

@@ -84,7 +84,8 @@ class WindowsExportTests(unittest.IsolatedAsyncioTestCase):
             dest = Path(folder, "新索引.stackcoveindex")
             steps = []
             result = await backend.export("test", dest, lambda *values: steps.append(values))
-            self.assertEqual(result, {"apps": 3, "icons": 2, "usedDeveloperInventory": True})
+            self.assertEqual(result, {"apps": 3, "icons": 2, "usedDeveloperInventory": True,
+                                      "missing": [{"name": "无图", "bundleID": "three"}]})
             self.assertEqual(steps[-1], (3, 3, 2))
             tunnel.assert_called_once_with(serial="test", autopair=False, remotepairing_fallback=False)
             icons.assert_called_once_with(phone_rsd)
@@ -125,6 +126,81 @@ class WindowsExportTests(unittest.IsolatedAsyncioTestCase):
                     await reader.write_index([{"bundleID": "one"}], read, dest, require_icons=True)
                 self.assertEqual(dest.read_bytes(), b"previous")
                 self.assertEqual(list(Path(folder).iterdir()), [dest])
+
+
+class WindowCancellationTests(unittest.TestCase):
+    def test_stop_during_read_preserves_file_and_can_retry(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import main
+        import threading
+
+        entered = threading.Event()
+
+        async def job(serial, staging, report):
+            staging.write_bytes(b"staged")
+            report(1, 2, 1)
+            entered.set()
+            await asyncio.wait_for(asyncio.Event().wait(), 6)
+
+        async def successful(serial, staging, report):
+            staging.write_bytes(b"complete")
+            return {"apps": 2, "icons": 1, "usedDeveloperInventory": False,
+                    "missing": [{"name": "Unknown", "bundleID": "other.app"}]}
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict("sys.modules", {
+                "webview": SimpleNamespace(FileDialog=SimpleNamespace(SAVE=1))}):
+            destination = Path(folder, "Example.stackcoveindex")
+            destination.write_bytes(b"original")
+            emitted = []
+            actions = main.DeviceActions()
+            actions._devices = {"paired"}
+            actions._window = SimpleNamespace(create_file_dialog=lambda *a, **k: [str(destination)],
+                                               run_js=emitted.append)
+            self.assertFalse(actions.cancel_export("unknown"))
+            with patch.object(backend, "export", job), ThreadPoolExecutor(max_workers=1) as worker:
+                result = worker.submit(actions.export_index, "paired", "1")
+                self.assertTrue(entered.wait(timeout=5))
+                self.assertFalse(actions.cancel_export("0"))
+                self.assertTrue(actions.cancel_export("1"))
+                self.assertIsNone(result.result(timeout=5))
+            self.assertEqual(destination.read_bytes(), b"original")
+            self.assertEqual(list(Path(folder).iterdir()), [destination])
+            self.assertIsNone(actions._saved)
+            self.assertIn('"token": "1"', emitted[-1])
+            with patch.object(backend, "export", successful):
+                result = actions.export_index("paired", "2")
+                self.assertEqual(result["filename"], destination.name)
+                self.assertEqual(result["missing"][0]["name"], "Unknown")
+                self.assertFalse(actions.cancel_export("2"))
+                self.assertEqual(destination.read_bytes(), b"complete")
+                self.assertEqual(actions._saved, destination)
+
+    def test_stop_between_read_and_commit_cannot_publish(self):
+        from main import _ExportSession
+        with tempfile.TemporaryDirectory() as folder:
+            staging, output = Path(folder, "staging"), Path(folder, "destination")
+            output.write_bytes(b"old")
+            staging.write_bytes(b"new")
+            first = _ExportSession("a")
+            self.assertTrue(first.cancel())
+            self.assertFalse(first.publish(staging, output))
+            self.assertEqual(output.read_bytes(), b"old")
+            next_job = _ExportSession("b")
+            self.assertTrue(next_job.publish(staging, output))
+            self.assertFalse(next_job.cancel())
+            self.assertEqual(output.read_bytes(), b"new")
+
+    def test_dialog_cancel_and_unknown_device_never_read(self):
+        import main
+        actions = main.DeviceActions()
+        actions._devices = {"paired"}
+        actions._window = SimpleNamespace(create_file_dialog=lambda *a, **k: None)
+        with patch.dict("sys.modules", {"webview": SimpleNamespace(FileDialog=SimpleNamespace(SAVE=1))}), \
+                patch.object(backend, "export", AsyncMock()) as export:
+            with self.assertRaisesRegex(ValueError, "刷新"):
+                actions.export_index("unpaired", "1")
+            self.assertIsNone(actions.export_index("paired", "2"))
+            export.assert_not_called()
 
 
 if __name__ == "__main__":

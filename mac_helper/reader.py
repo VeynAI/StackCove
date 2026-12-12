@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import uuid
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import cached_property
@@ -28,12 +29,29 @@ ATTRS = ["CFBundleIdentifier", "CFBundleDisplayName", "CFBundleName", "CFBundleP
          "INAlternativeAppNames", "iTunesMetadata"]
 
 
+def _label(value):
+    if not isinstance(value, str):
+        return None
+    value = " ".join(value.split())
+    # Keep the offline reader's name and alias limits in sync with the iPhone.
+    try:
+        normalized = unicodedata.normalize("NFC", value.casefold()).encode()
+    except UnicodeError:
+        return None
+    return value if 0 < len(normalized) <= 2048 else None
+
+
 def installed_apps(records, layout):
     apps = {}
     for app in records:
+        if not isinstance(app, dict):
+            continue
         bundle = app.get("CFBundleIdentifier")
         if not isinstance(bundle, str) or not bundle or app.get("CFBundlePackageType", "APPL") != "APPL":
             continue
+        if (len(bundle.encode()) > 1024 or not bundle.strip() or
+                any(unicodedata.category(c) in {"Cc", "Cf"} for c in bundle)):
+            raise ValueError("有无法用于索引的 App 标识，已保留原文件。")
         entry = apps.setdefault(bundle, {"bundleID": bundle, "name": bundle, "aliases": set()})
         meta = app.get("iTunesMetadata")
         if isinstance(meta, bytes):
@@ -44,10 +62,11 @@ def installed_apps(records, layout):
         labels = [app.get("CFBundleDisplayName"), app.get("CFBundleName")]
         if isinstance(meta, dict):
             labels += [meta.get("itemName"), meta.get("bundleDisplayName")]
-        labels += [v.get("INAlternativeAppName") for v in app.get("INAlternativeAppNames") or [] if isinstance(v, dict)]
-        for name in labels:
-            if isinstance(name, str) and name.strip():
-                name = name.strip()
+        alternatives = app.get("INAlternativeAppNames")
+        if isinstance(alternatives, list):
+            labels += [v.get("INAlternativeAppName") for v in alternatives if isinstance(v, dict)]
+        for name in map(_label, labels):
+            if name:
                 entry["aliases"].add(name)
                 if entry["name"] == bundle:
                     entry["name"] = name
@@ -58,19 +77,21 @@ def installed_apps(records, layout):
                 visit(child)
         elif isinstance(item, dict):
             bundle = item.get("displayIdentifier") or item.get("bundleIdentifier")
-            name = item.get("displayName")
-            if isinstance(bundle, str) and bundle in apps and isinstance(name, str) and name.strip():
-                apps[bundle]["aliases"].add(name.strip())
+            name = _label(item.get("displayName"))
+            if isinstance(bundle, str) and bundle in apps and name:
+                if apps[bundle]["name"] == bundle:
+                    apps[bundle]["name"] = name
+                apps[bundle]["aliases"].add(name)
             visit(item.get("iconLists"))
 
     visit(layout)
     for entry in apps.values():
-        entry["aliases"] = sorted(entry["aliases"] - {entry["name"]})
+        entry["aliases"] = sorted(entry["aliases"] - {entry["name"]})[:256]
     return sorted(apps.values(), key=lambda app: app["bundleID"])
 
 
 def icon_png(data):
-    if not data:
+    if not isinstance(data, (bytes, bytearray)) or not data:
         return b""
     try:
         with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
@@ -78,7 +99,9 @@ def icon_png(data):
                 return b""
             image.thumbnail((192, 192), Image.Resampling.LANCZOS)
             out = io.BytesIO()
-            image.convert("RGBA").save(out, format="PNG")
+            raster = image.convert("RGBA")
+            raster.info.clear()
+            raster.save(out, format="PNG", compress_level=3)
             return out.getvalue()
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return b""
@@ -143,7 +166,7 @@ class DeveloperDevice:
 
 
 def icon_fingerprint(data):
-    if not data:
+    if not isinstance(data, (bytes, bytearray)) or not data:
         return None
     try:
         with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
@@ -177,6 +200,10 @@ async def write_index(apps, read_icon, output, fallback_icon=None, *, progress=N
     with tempfile.TemporaryFile() as images:
         count = 0
         for position, app in enumerate(apps, 1):
+            # Some local readers return immediately. Yield so a user cancellation
+            # can still interrupt a sequence of cache hits or missing entries.
+            if position % 8 == 0:
+                await asyncio.sleep(0)
             png = icon_png(await read_icon(app["bundleID"]))
             if not png and fallback_icon is not None:
                 png = icon_png(await fallback_icon(app["bundleID"]))
@@ -191,6 +218,7 @@ async def write_index(apps, read_icon, output, fallback_icon=None, *, progress=N
                               separators=(",", ":")).encode()
         if len(manifest) > 16 * 1024 * 1024:
             raise ValueError("应用索引目录过大。")
+        await asyncio.sleep(0)
         images.seek(0)
         with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as dest:
             temporary = Path(dest.name)
@@ -216,7 +244,7 @@ async def mac_supplement(serial):
 
 
 async def run(serial, output, *, supplement=mac_supplement, usb_only=False, label="StackCove Mac",
-              progress=None, require_icons=False, detect_placeholder=False):
+              progress=None, require_icons=True, detect_placeholder=True):
     devices = {}
     for device in await list_devices():
         if usb_only and not device.is_usb:
@@ -224,25 +252,31 @@ async def run(serial, output, *, supplement=mac_supplement, usb_only=False, labe
         if device.serial not in devices or device.is_usb:
             devices[device.serial] = device
     if serial is None:
-        result = []
-        for device in devices.values():
-            try:
-                async with await connect(device, label) as client:
-                    if usb_only and not client.paired:
-                        continue
-                    if str(client.all_values.get("ProductType", "")).startswith("iPhone"):
-                        result.append({"id": device.serial, "name": client.all_values.get("DeviceName", "iPhone"),
-                                       "connection": device.connection_type})
-            except Exception:
-                continue
-        return result
+        # A sleeping wireless device should not hold up a reachable USB phone.
+        limit = asyncio.Semaphore(4)
+
+        async def inspect(device):
+            async with limit:
+                try:
+                    async with asyncio.timeout(8):
+                        async with await connect(device, label) as client:
+                            if client.paired and str(client.all_values.get("ProductType", "")).startswith("iPhone"):
+                                return {"id": device.serial, "name": client.all_values.get("DeviceName") or "iPhone",
+                                        "connection": device.connection_type}
+                except Exception:
+                    return None
+                return None
+
+        found = await asyncio.gather(*(inspect(device) for device in devices.values()))
+        return [item for item in found if item]
     if serial not in devices:
         if usb_only:
             raise ValueError("iPhone 已断开。请重新通过 USB 连接并刷新。")
         raise ValueError("iPhone 已断开。请连接 USB 或已启用无线同步的局域网，再刷新。")
     async with await asyncio.wait_for(connect(devices[serial], label), 20) as client:
-        if usb_only and not client.paired:
-            raise ValueError("请在「Apple 设备」中完成信任，再刷新。")
+        if not client.paired:
+            host = "「Apple 设备」" if usb_only else "访达"
+            raise ValueError(f"请在{host}和 iPhone 上完成信任，再刷新。")
         if not str(client.all_values.get("ProductType", "")).startswith("iPhone"):
             raise ValueError("请选择 iPhone。")
         async with InstallationProxyService(client) as service:
@@ -287,6 +321,8 @@ async def run(serial, output, *, supplement=mac_supplement, usb_only=False, labe
             primary = await device_artwork_reader(read_icon) if detect_placeholder else read_icon
             result = await write_index(apps, primary, output, fallback_icon, progress=progress,
                                        require_icons=require_icons)
+            result["missing"] = [{"name": app["name"], "bundleID": app["bundleID"]}
+                                 for app in apps if not app["iconBytes"]]
             result["usedDeveloperInventory"] = bool(extra_records)
             return result
 
