@@ -4,49 +4,13 @@ import UniformTypeIdentifiers
 import WebKit
 
 private struct Phone: Codable { let id, name, connection: String }
-private struct Report: Codable { let apps, icons: Int; let usedDeveloperInventory: Bool }
-private struct ProgressEvent: Decodable {
-    struct Counts: Codable { let done, total, icons: Int }
-    let progress: Counts
-}
-
-private enum DeviceReader {
-    static func read(_ arguments: [String], progress: (@Sendable (ProgressEvent.Counts) async -> Void)? = nil) async throws -> Data {
-        try await Task.detached {
-            guard let resources = Bundle.main.resourceURL else { throw CocoaError(.fileNoSuchFile) }
-            let process = Process()
-            process.executableURL = resources.appendingPathComponent("reader/stackcove-reader")
-            process.arguments = arguments
-            let output = Pipe(), errors = Pipe()
-            process.standardOutput = output
-            process.standardError = errors
-            try process.run()
-            let diagnostics = Task.detached { errors.fileHandleForReading.readDataToEndOfFile() }
-            var final = Data()
-            for try await line in output.fileHandleForReading.bytes.lines {
-                let data = Data(line.utf8)
-                if let progress, let event = try? JSONDecoder().decode(ProgressEvent.self, from: data) {
-                    await progress(event.progress)
-                } else { final = data }
-            }
-            process.waitUntilExit()
-            let detail = await String(decoding: diagnostics.value.prefix(1200), as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard process.terminationStatus == 0 else {
-                throw NSError(domain: "StackCoveMac", code: Int(process.terminationStatus), userInfo: [
-                    NSLocalizedDescriptionKey: detail.isEmpty ? "读取失败，请解锁 iPhone 后重试。" : detail])
-            }
-            return final
-        }.value
-    }
-}
-
 @MainActor private final class DeviceHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
     weak var view: WKWebView?
     let document = Bundle.main.url(forResource: "index", withExtension: "html")!
     var phones = Set<String>()
     var busy = false
     var saved: URL?
+    private var active: (token: String, job: DeviceReader)?
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -56,17 +20,23 @@ private enum DeviceReader {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler reply: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url == document,
-              let body = message.body as? [String: String], let action = body["action"], !busy else {
+              let body = message.body as? [String: String], let action = body["action"] else {
             reply(nil, "操作不可用，请稍后重试。"); return
         }
+        if action == "cancel_export" {
+            guard let active, active.token == body["token"] else { reply(false, nil); return }
+            reply(active.job.stop(), nil)
+            return
+        }
+        guard !busy else { reply(nil, "操作不可用，请稍后重试。"); return }
         busy = true
         Task {
-            defer { busy = false }
+            defer { active = nil; busy = false }
             do {
                 switch action {
                 case "discover":
                     phones.removeAll()
-                    let data = try await DeviceReader.read([])
+                    let data = try await DeviceReader().read([])
                     let list = try JSONDecoder().decode([Phone].self, from: data)
                     phones = Set(list.map(\.id))
                     reply(try JSONSerialization.jsonObject(with: data), nil)
@@ -80,31 +50,31 @@ private enum DeviceReader {
                     panel.canCreateDirectories = true
                     panel.nameFieldStringValue = "StackCove-iPhone.stackcoveindex"
                     guard panel.runModal() == .OK, let file = panel.url else { reply(NSNull(), nil); return }
-                    let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                    defer { try? FileManager.default.removeItem(at: temporary) }
-                    await sendProgress(.init(done: 0, total: 0, icons: 0))
-                    let data = try await DeviceReader.read(["--device", id, "--output", temporary.path, "--progress"]) {
-                        counts in await self.sendProgress(counts)
+                    guard let token = body["token"], !token.isEmpty else { reply(nil, "请重新导出。"); return }
+                    let reader = DeviceReader()
+                    active = (token, reader)
+                    await sendProgress(.init(done: 0, total: 0, icons: 0), token: token)
+                    let report = try await reader.export(id: id, to: file) { counts in
+                        await self.sendProgress(counts, token: token)
                     }
-                    let report = try JSONDecoder().decode(Report.self, from: data)
-                    try await Task.detached {
-                        try Data(contentsOf: temporary, options: .mappedIfSafe).write(to: file, options: .atomic)
-                    }.value
                     saved = file
                     reply(["apps": report.apps, "icons": report.icons, "usedDeveloperInventory": report.usedDeveloperInventory,
-                           "filename": file.lastPathComponent] as [String: Any], nil)
+                           "missing": report.missing, "filename": file.lastPathComponent] as [String: Any], nil)
                 case "reveal":
                     guard let saved, FileManager.default.fileExists(atPath: saved.path) else { throw CocoaError(.fileNoSuchFile) }
                     NSWorkspace.shared.activateFileViewerSelecting([saved]); reply(NSNull(), nil)
                 default: reply(nil, "未知操作。")
                 }
+            } catch is CancellationError {
+                reply(NSNull(), nil)
             } catch { reply(nil, error.localizedDescription) }
         }
     }
 
-    private func sendProgress(_ counts: ProgressEvent.Counts) async {
-        _ = try? await view?.callAsyncJavaScript("window.stackcoveProgress?.({done, total, icons})",
-            arguments: ["done": counts.done, "total": counts.total, "icons": counts.icons], in: nil, contentWorld: .page)
+    private func sendProgress(_ counts: ProgressEvent.Counts, token: String) async {
+        guard let active, !active.job.cancelled, active.token == token else { return }
+        _ = try? await view?.callAsyncJavaScript("window.stackcoveProgress?.({done, total, icons, token})",
+            arguments: ["done": counts.done, "total": counts.total, "icons": counts.icons, "token": token], in: nil, contentWorld: .page)
     }
 }
 

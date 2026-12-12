@@ -1,6 +1,5 @@
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
 struct PairedIconIndex {
     static let format = "com.stevefang.stackcove.icon-index"
@@ -38,6 +37,8 @@ struct PairedIconIndex {
         let format: String
         let version: Int
         var generation: UUID?
+        // Optional for older version 2 exports. Hash the concatenated PNGs in manifest order.
+        var iconDataSHA256: Data?
         let apps: [Entry]
     }
     struct Entry: Codable {
@@ -62,7 +63,7 @@ struct PairedIconIndex {
     let generation: UUID?
     let version: Int
     var appCount: Int { apps.count }
-    var iconCount: Int { apps.values.filter { ($0.iconBytes ?? 0) > 0 }.count }
+    let iconCount: Int
 
     init(data: Data) throws {
         guard data.count <= Self.manifestLimit else { throw CocoaError(.fileReadTooLarge) }
@@ -101,6 +102,7 @@ struct PairedIconIndex {
         }
         scriptNames = variants
         self.apps = apps
+        iconCount = document.version == 2 ? apps.values.count { ($0.iconBytes ?? 0) > 0 } : 0
         generation = document.generation
         version = document.version
     }
@@ -128,8 +130,7 @@ struct PairedIconIndex {
 
 struct PairedIconIndexStore {
     let file: URL
-    private static let magic = Data("SCICON2\n".utf8)
-    private var images: URL { file.deletingLastPathComponent().appending(path: "PairedDeviceIcons") }
+    var images: URL { file.deletingLastPathComponent().appending(path: "PairedDeviceIcons") }
     static var shared: Self? {
         StackDisk.sharedDirectory.map {
             Self(file: $0.appending(path: "Library/Application Support/PairedIconIndex-v1.json"))
@@ -141,7 +142,26 @@ struct PairedIconIndexStore {
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
     }
 
-    private func imageFile(_ id: String, generation: UUID) -> URL {
+    // Keep at most one parsed directory per process. Atomic replacement from the app
+    // is visible to the widget on its next read, even with identical file dates/sizes.
+    private static let cacheLock = NSLock()
+    private static var cached: (data: Data, index: PairedIconIndex)?
+
+    static func clearCache() {
+        cacheLock.withLock { cached = nil }
+    }
+
+    func load() throws -> PairedIconIndex? {
+        guard let data = try contents() else { return nil }
+        return try Self.cacheLock.withLock {
+            if let cached = Self.cached, cached.data == data { return cached.index }
+            let index = try PairedIconIndex(data: data)
+            Self.cached = (data, index)
+            return index
+        }
+    }
+
+    func imageFile(_ id: String, generation: UUID) -> URL {
         images.appending(path: generation.uuidString).appending(path: IconName.digest(Data(id.utf8)))
     }
 
@@ -189,82 +209,6 @@ struct PairedIconIndexStore {
         return reference
     }
 
-    func importFile(_ url: URL) throws -> PairedIconIndex {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let fm = FileManager.default
-        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard try Self.read(Self.magic.count, from: handle) == Self.magic else {
-            try handle.seek(toOffset: 0)
-            let bytes = try handle.read(upToCount: PairedIconIndex.maxBytes + 1) ?? Data()
-            guard bytes.count <= PairedIconIndex.maxBytes else { throw CocoaError(.fileReadTooLarge) }
-            let index = try PairedIconIndex(data: bytes)
-            guard index.version == 1, index.generation == nil else { throw CocoaError(.fileReadCorruptFile) }
-            try publish(bytes)
-            return index
-        }
-        let length = try Self.read(4, from: handle).reduce(0) { ($0 << 8) | Int($1) }
-        guard length <= PairedIconIndex.manifestLimit else { throw CocoaError(.fileReadTooLarge) }
-        var document = try JSONDecoder().decode(PairedIconIndex.Document.self, from: Self.read(length, from: handle))
-        guard document.version == 2 else { throw CocoaError(.fileReadCorruptFile) }
-        let generation = UUID()
-        document.generation = generation
-        let index = try PairedIconIndex(document)
-        let folder = images.appending(path: generation.uuidString)
-        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        do {
-            for app in document.apps {
-                guard let count = app.iconBytes, count > 0 else { continue }
-                let png = try Self.read(count, from: handle)
-                guard let source = CGImageSourceCreateWithData(png as CFData, nil),
-                      CGImageSourceGetType(source) as String? == UTType.png.identifier,
-                      let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-                      let w = props[kCGImagePropertyPixelWidth] as? Int, (1...256).contains(w),
-                      let h = props[kCGImagePropertyPixelHeight] as? Int, (1...256).contains(h)
-                else { throw CocoaError(.fileReadCorruptFile) }
-                let icon = try StoreArtwork.thumbnail(from: png)
-                try PropertyListEncoder().encode(icon).write(to: imageFile(app.bundleID, generation: generation))
-            }
-            guard (try handle.read(upToCount: 1))?.isEmpty != false else { throw CocoaError(.fileReadCorruptFile) }
-            // Publish only after every bitmap is validated and on disk.
-            try publish(JSONEncoder().encode(document))
-        } catch {
-            try? fm.removeItem(at: folder)
-            throw error
-        }
-        // Keep recent snapshots available to widgets still rendering an older timeline.
-        let old = Date.now.addingTimeInterval(-86_400)
-        let folders = (try? fm.contentsOfDirectory(at: images, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for item in folders where item != folder && UUID(uuidString: item.lastPathComponent) != nil {
-            if let date = try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, date < old {
-                try? fm.removeItem(at: item)
-            }
-        }
-        return index
-    }
-
-    private func publish(_ manifest: Data) throws {
-        struct Previous: Decodable { let generation: UUID? }
-        if let bytes = try contents(), let old = try? JSONDecoder().decode(Previous.self, from: bytes),
-           let generation = old.generation {
-            // An older generation may have been active for months. Its retirement
-            // time, rather than its creation time, protects concurrent widget reads.
-            try? FileManager.default.setAttributes([.modificationDate: Date.now],
-                ofItemAtPath: images.appending(path: generation.uuidString).path)
-        }
-        try manifest.write(to: file, options: .atomic)
-    }
-
-    private static func read(_ count: Int, from handle: FileHandle) throws -> Data {
-        var data = Data()
-        while data.count < count {
-            guard let chunk = try handle.read(upToCount: count - data.count), !chunk.isEmpty else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            data.append(chunk)
-        }
-        return data
-    }
 }
 
 // Compare the full raster in the same 8-bit color space, including alpha and edges.
@@ -318,7 +262,8 @@ extension PairedIconIndexStore {
     }
 
     func clear(_ issue: IconSlotIssue, on card: UUID) {
-        try? FileManager.default.removeItem(at: issuesDirectory(card).appending(path: issue.id))
+        let path = issuesDirectory(card).appending(path: issue.id)
+        if FileManager.default.fileExists(atPath: path.path) { try? FileManager.default.removeItem(at: path) }
     }
 
     func issues(on card: UUID) -> [IconSlotIssue] {

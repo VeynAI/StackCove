@@ -1,8 +1,16 @@
 import SwiftUI
 
 extension Color {
-    static let cove = Color(red: 0.02, green: 0.44, blue: 0.47)
-    static let lagoon = Color(red: 0.13, green: 0.76, blue: 0.71)
+    // Keep white glyphs legible on the filled action in both appearances.
+    static let coveAction = Color(red: 0.02, green: 0.39, blue: 0.42)
+    static let cove = Color(uiColor: UIColor { traits in
+        let stronger = traits.accessibilityContrast == .high
+        if traits.userInterfaceStyle == .dark {
+            return stronger ? UIColor(red: 0.56, green: 0.96, blue: 0.91, alpha: 1)
+                            : UIColor(red: 0.32, green: 0.85, blue: 0.81, alpha: 1)
+        }
+        return UIColor(red: 0.02, green: stronger ? 0.30 : 0.39, blue: stronger ? 0.33 : 0.42, alpha: 1)
+    })
 
     init(cardRGB: UInt32) {
         self.init(.sRGB, red: Double((cardRGB >> 16) & 255) / 255,
@@ -83,43 +91,6 @@ struct CovePressStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.75 : 1)
             .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
             .animation(reduced ? nil : configuration.isPressed ? .easeOut(duration: 0.10)
-                       : .spring(response: 0.30, dampingFraction: 0.85), value: configuration.isPressed)
-    }
-}
-
-struct CardPreview: View {
-    let card: StackCard
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
-        let order = card.orderedSlots
-        CardFace(size: card.size) { index, side in
-            CardPosition(index: order[index], side: side)
-        }
-        .background {
-            CardGradient(rgb: card.cardRGB).clipShape(shape)
-                .id(card.cardRGB).transition(.opacity)
-            Color.clear.glassEffect(.clear, in: shape)
-        }
-        .animation(reduced ? nil : .spring(response: 0.30, dampingFraction: 1), value: card.cardRGB)
-        .aspectRatio(card.size == .medium ? 2.12 : card.size == .large ? 0.96 : 1, contentMode: .fit)
-        .frame(maxWidth: card.size == .small ? 170 : .infinity)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct CardPosition: View {
-    let index: Int
-    let side: CGFloat
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: side * 0.265, style: .continuous)
-                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            Text(verbatim: "\(index + 1)").font(.footnote.monospacedDigit())
-        }
-        .foregroundStyle(.secondary).frame(width: side, height: side)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Copy.text("Position \(index + 1)", "位置 \(index + 1)"))
-        .accessibilityIdentifier("slot.\(index)")
+                       : .easeOut(duration: 0.18), value: configuration.isPressed)
     }
 }

@@ -37,6 +37,13 @@
 		<key>UTTypeTagSpecification</key><dict>
 			<key>public.filename-extension</key><array><string>stackcoveindex</string></array>
 		</dict>
+	</dict><dict>
+		<key>UTTypeIdentifier</key><string>org.stackcove.card-layouts</string>
+		<key>UTTypeDescription</key><string>StackCove Card Layouts</string>
+		<key>UTTypeConformsTo</key><array><string>public.json</string></array>
+		<key>UTTypeTagSpecification</key><dict>
+			<key>public.filename-extension</key><array><string>stackcovecards</string></array>
+		</dict>
 	</dict></array>
 	<key>CFBundleDocumentTypes</key>
 	<array><dict>
@@ -44,6 +51,11 @@
 		<key>CFBundleTypeRole</key><string>Viewer</string>
 		<key>LSHandlerRank</key><string>Owner</string>
 		<key>LSItemContentTypes</key><array><string>com.stevefang.stackcove.icon-index</string></array>
+	</dict><dict>
+		<key>CFBundleTypeName</key><string>StackCove Card Layouts</string>
+		<key>CFBundleTypeRole</key><string>Viewer</string>
+		<key>LSHandlerRank</key><string>Owner</string>
+		<key>LSItemContentTypes</key><array><string>org.stackcove.card-layouts</string></array>
 	</dict></array>
 	<key>CFBundleURLTypes</key>
 	<array>
