@@ -24,6 +24,36 @@ enum IconImportError: LocalizedError {
     }
 }
 
+// Only names from rendered timelines participate. A changed bitmap for the
+// same app is a normal update. Losing a working icon or switching to a different
+// identity with the same display name deserves a decision before publication.
+struct IconReplacement: Error, Equatable {
+    struct Change: Identifiable, Equatable {
+        let cardID: UUID
+        let cardName: String
+        let position: Int
+        let title: String
+        let missing: Bool
+        var id: String { cardID.uuidString + "-" + String(position) }
+    }
+
+    let generation: UUID
+    let fingerprint: Data
+    let changes: [Change]
+}
+
+private extension PairedIconIndex {
+    func identities(for slot: IconSlotIssue, on card: StackCard) -> Set<String> {
+        if let choice = card.iconCorrections?[slot.id] { return [choice] }
+        let name = IconName.normalize(slot.title)
+        switch match(name) {
+        case let .bundle(id): return [id]
+        case .ambiguous: return candidates(for: name)
+        case nil: return []
+        }
+    }
+}
+
 // Receipts are generated locally. A portable manifest cannot vouch for a cached image.
 private struct IconReceipt: Codable {
     struct Stamp: Codable {
@@ -81,7 +111,42 @@ extension PairedIconIndexStore {
         }
     }
 
-    func importFile(_ url: URL, progress: ((IconImportProgress) -> Void)? = nil) throws -> PairedIconIndex {
+    private func checkReplacement(of prior: PairedIconIndex, with index: PairedIconIndex,
+                                  receipt: IconReceipt, protecting cards: [StackCard],
+                                  accepting accepted: IconReplacement?) throws {
+        guard let generation = prior.generation, !cards.isEmpty else { return }
+        var changes = [IconReplacement.Change]()
+        for card in cards {
+            try Task.checkCancellation()
+            guard let preview = preview(for: card.id, size: card.size) else { continue }
+            for slot in preview.occupied {
+                let before = prior.identities(for: slot, on: card)
+                guard !before.isEmpty else { continue }
+                let after = index.identities(for: slot, on: card)
+                // Each rendered artifact has already been checked in this transaction.
+                if before == after, after.count == 1, let id = after.first, receipt.icons[id] != nil { continue }
+                guard image(for: slot, on: card, in: prior, recordIssues: false) != nil else { continue }
+                let missing = image(for: slot, on: card, in: index, recordIssues: false) == nil
+                if missing || before.isDisjoint(with: after) {
+                    changes.append(.init(cardID: card.id, cardName: card.selectionTitle,
+                                         position: slot.position, title: slot.title, missing: missing))
+                }
+            }
+        }
+        guard !changes.isEmpty else { return }
+        // A Files provider may replace the URL while the review is visible.
+        // Bind confirmation to the actual bytes, prior generation and affected slots.
+        var hash = SHA256()
+        hash.update(data: receipt.manifest)
+        for key in receipt.icons.keys.sorted() {
+            if let stamp = receipt.icons[key] { hash.update(data: stamp.source) }
+        }
+        let impact = IconReplacement(generation: generation, fingerprint: Data(hash.finalize()), changes: changes)
+        if impact != accepted { throw impact }
+    }
+
+    func importFile(_ url: URL, protecting cards: [StackCard] = [], accepting review: IconReplacement? = nil,
+                    progress: ((IconImportProgress) -> Void)? = nil) throws -> PairedIconIndex {
         try Self.writer.withLock {
             try Task.checkCancellation()
             let handle = try FileHandle(forReadingFrom: url)
@@ -164,6 +229,9 @@ extension PairedIconIndexStore {
                     let destination = imageFile(id, generation: generation)
                     do { try fm.linkItem(at: source, to: destination) }
                     catch { try fm.copyItem(at: source, to: destination) }
+                }
+                if let old {
+                    try checkReplacement(of: old, with: index, receipt: receipt, protecting: cards, accepting: review)
                 }
                 try oldData.write(to: folder.appending(path: "previous.json"))
             }

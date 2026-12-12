@@ -14,6 +14,13 @@ final class IconTransfer {
         case reverting(UUID)
     }
 
+    struct Review: Identifiable {
+        let id = UUID()
+        let url: URL
+        let impact: IconReplacement
+    }
+
+    var review: Review?
     private(set) var index: PairedIconIndex?
     private(set) var previous: PairedIconIndex?
     private(set) var progress: IconImportProgress?
@@ -85,13 +92,14 @@ final class IconTransfer {
         task?.cancel()
     }
 
-    func start(_ operation: Operation) async {
+    func start(_ operation: Operation, protecting cards: [StackCard] = [], accepting approval: IconReplacement? = nil) async {
         guard !busy else { return }
         guard let store else {
             message = Copy.text("Shared storage is unavailable. Check that the app and widget use the same App Group.",
                                 "共享空间不可用。请确认 App 和小组件使用同一 App Group。")
             return
         }
+        review = nil
         let id = UUID()
         revision = id
         message = nil
@@ -104,7 +112,7 @@ final class IconTransfer {
             case let .importing(url):
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                return try store.importFile(url) { update in
+                return try store.importFile(url, protecting: cards, accepting: approval) { update in
                     Task { @MainActor [weak self] in
                         guard let self, self.revision == id, self.busy,
                               update.completed > (self.progress?.completed ?? 0) else { return }
@@ -135,6 +143,11 @@ final class IconTransfer {
                 message = Copy.text("Imported \(apps) and \(icons). Widgets will refresh.",
                                     "已导入 \(next.appCount) 个 App 和 \(next.iconCount) 张设备图标，小组件将自动刷新。")
             }
+        } catch let impact as IconReplacement {
+            if case let .importing(url) = operation {
+                progress = nil
+                review = Review(url: url, impact: impact)
+            }
         } catch is CancellationError {
             message = Copy.text("Cancelled. Your index is unchanged.", "已取消，原索引保持不变。")
         } catch {
@@ -150,6 +163,7 @@ final class IconTransfer {
 struct PairedIndexImport: View {
     @Binding var incoming: URL?
     let transfer: IconTransfer
+    let cards: [StackCard]
     @State private var picking = false
     @State private var fileError: String?
 
@@ -176,7 +190,7 @@ struct PairedIndexImport: View {
                     fileError = nil
                     if let url = incoming {
                         incoming = nil
-                        Task { await transfer.start(.importing(url)) }
+                        Task { await transfer.start(.importing(url), protecting: cards) }
                     } else { picking = true }
                 } label: {
                     Label(Copy.text("Import icon index", "导入图标索引"), systemImage: "square.and.arrow.down")
@@ -192,7 +206,7 @@ struct PairedIndexImport: View {
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.stackCoveIndex]) { selection in
             switch selection {
-            case let .success(url): Task { await transfer.start(.importing(url)) }
+            case let .success(url): Task { await transfer.start(.importing(url), protecting: cards) }
             case let .failure(error):
                 if (error as NSError).code != NSUserCancelledError { fileError = error.localizedDescription }
             }

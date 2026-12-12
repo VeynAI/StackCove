@@ -14,7 +14,7 @@ final class CardLibraryUITests: XCTestCase {
         guard #available(iOS 27, *) else { throw XCTSkip("Requires iOS 27 positions.") }
         let app = appInEnglish()
         let name = "Order \(UUID().uuidString.prefix(6))"
-        defer { removeTestCard(name, from: app) }
+        addTeardownBlock { removeTestCard(name, from: app) }
         app.buttons["newCard"].tap()
         let field = app.textFields["cardName"]
         field.tap()
@@ -50,7 +50,7 @@ final class CardLibraryUITests: XCTestCase {
     func testListReorderIsStillVisibleAfterRelaunch() {
         let app = appInEnglish()
         let names = ["A", "B"].map { $0 + UUID().uuidString.prefix(6) }
-        defer { for name in names { removeTestCard(name, from: app) } }
+        addTeardownBlock { for name in names { removeTestCard(name, from: app) } }
         for name in names {
             app.buttons["newCard"].tap()
             let field = app.textFields["cardName"]
@@ -70,8 +70,14 @@ final class CardLibraryUITests: XCTestCase {
         for _ in 0..<12 where !handles[1].isHittable { app.swipeUp() }
         XCTAssertTrue(handles[0].isHittable && handles[1].isHittable)
         XCTAssertLessThan(handles[0].frame.midY, handles[1].frame.midY)
-        handles[1].press(forDuration: 0.5, thenDragTo: handles[0])
-        XCTAssertLessThan(handles[1].frame.midY, handles[0].frame.midY)
+        // Cross the row midpoint and hold long enough for native list reordering.
+        let start = handles[1].coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        let target = handles[0].coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2))
+        start.press(forDuration: 0.65, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.45)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            handles[1].exists && handles[0].exists && handles[1].frame.midY < handles[0].frame.midY
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed)
         app.buttons["closeCardList"].tap()
         app.terminate()
         app.launch()
@@ -84,12 +90,21 @@ final class CardLibraryUITests: XCTestCase {
     func testSearchCopyAndUndoDeletionUseSameCardID() {
         let app = appInEnglish()
         let name = "Find \(UUID().uuidString.prefix(6))"
-        defer { removeTestCard(name, from: app) }
-        app.buttons["newCard"].tap()
+        let other = "Keep \(UUID().uuidString.prefix(6))"
+        addTeardownBlock {
+            removeTestCard(name, from: app)
+            removeTestCard(other, from: app)
+        }
         let field = app.textFields["cardName"]
-        field.tap()
-        field.typeText(name + "\n")
-        app.buttons["saveCard"].tap()
+        // Keep another card in the library so deleting a search result doesn't
+        // dismiss the native search UI and reveal the toolbar by accident.
+        for label in [other, name] {
+            app.buttons["newCard"].tap()
+            field.tap()
+            field.typeText(label + "\n")
+            app.buttons["saveCard"].tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        }
         let card = app.buttons[name]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         let id = card.identifier
@@ -110,8 +125,11 @@ final class CardLibraryUITests: XCTestCase {
         app.buttons["Delete card"].tap()
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(card.waitForNonExistence(timeout: 4))
-        app.buttons["libraryMenu"].tap()
-        app.buttons["Undo delete"].tap()
+        let undo = app.buttons["undoFilteredDeletion"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons[other].exists)
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.identifier, id)
     }

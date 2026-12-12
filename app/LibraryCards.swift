@@ -6,6 +6,14 @@ struct CardSearchIndex {
     init(cards: [StackCard] = [], store: PairedIconIndexStore? = .shared) {
         let index = cards.isEmpty ? nil : try? store?.load()
         var terms: [UUID: [String]] = [:]
+        // Use the same localized aliases as the widget matcher, including
+        // device names supplied by compatibility mappings for older exports.
+        var labelsByID: [String: [String]] = [:]
+        if let index {
+            for (label, ids) in index.names {
+                for id in ids { labelsByID[id, default: []].append(label) }
+            }
+        }
         var aliases: [String: String] = [:]
         for card in cards {
             if Task.isCancelled { break }
@@ -18,8 +26,8 @@ struct CardSearchIndex {
                 if let choice = card.iconCorrections?[slot.id] { key = choice }
                 else if case let .bundle(id) = index?.match(IconName.normalize(slot.title)) { key = id }
                 else { continue }
-                if aliases[key] == nil, let app = index?.apps[key] {
-                    aliases[key] = IconCatalog.searchText(([app.name, key] + (app.aliases ?? [])).joined(separator: " "))
+                if aliases[key] == nil, let labels = labelsByID[key] {
+                    aliases[key] = IconCatalog.searchText(([key] + labels).joined(separator: " "))
                 }
                 if let names = aliases[key] { labels.append(names) }
             }
@@ -42,6 +50,7 @@ struct LibraryCards: View {
     let remove: (StackCard) -> Void
     let onError: (Error) -> Void
     @State private var search = ""
+    @State private var filteredDeletion: UUID?
     @State private var index = CardSearchIndex(cards: [], store: nil)
     @State private var indexed = false
     @Environment(\.dynamicTypeSize) private var type
@@ -74,6 +83,20 @@ struct LibraryCards: View {
     var body: some View {
         let visible = rows
         LazyVStack(alignment: .leading, spacing: 16) {
+            // Active iOS search hides the library toolbar. Keep undo available
+            // without requiring the user to abandon the current search.
+            if let deleted = library.lastDeletion, filteredDeletion == deleted.card.id, !search.isEmpty {
+                Button {
+                    do { try library.undoDeletion() } catch { onError(error) }
+                } label: {
+                    let title = deleted.card.selectionTitle
+                    Label(Copy.text("Undo delete “\(title)”", "撤销删除「\(title)」"),
+                          systemImage: "arrow.uturn.backward").lineLimit(2)
+                }
+                .buttonStyle(.glass)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("undoFilteredDeletion")
+            }
             if visible.isEmpty {
                 if indexed {
                     ContentUnavailableView.search(text: search)
@@ -91,6 +114,10 @@ struct LibraryCards: View {
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Copy.text("Card, app or size", "搜索卡片、App 或尺寸"))
+        .onChange(of: search) { filteredDeletion = nil }
+        .onChange(of: library.lastDeletion?.card.id) { _, id in
+            filteredDeletion = search.isEmpty ? nil : id
+        }
         .task(id: SearchRequest(active: !search.isEmpty, revision: revision, cards: library.cards)) {
             guard !search.isEmpty else { return }
             let cards = library.cards

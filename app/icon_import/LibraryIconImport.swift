@@ -49,7 +49,7 @@ struct LibraryIconImportView: View {
     var body: some View {
         NavigationStack {
             List {
-                PairedIndexImport(incoming: $incomingIndex, transfer: transfer)
+                PairedIndexImport(incoming: $incomingIndex, transfer: transfer, cards: library.cards)
                 if let index = transfer.index, !transfer.busy {
                     Section {
                         NavigationLink {
@@ -109,6 +109,14 @@ struct LibraryIconImportView: View {
                 if let prior = transfer.previous {
                     Text(Copy.text("Return to \(prior.iconCount) icons. Card layouts and launch actions stay the same.",
                                    "将恢复到 \(prior.iconCount) 张图标。卡片布局和启动动作保持不变。"))
+                }
+            }
+        }
+        .sheet(item: $transfer.review) { request in
+            IconReplacementView(review: request) {
+                transfer.review = nil
+                Task {
+                    await transfer.start(.importing(request.url), protecting: library.cards, accepting: request.impact)
                 }
             }
         }
@@ -177,6 +185,52 @@ struct LibraryIconImportView: View {
         } footer: {
             Text(Copy.text("Tap a position from the last widget preview. Choosing an icon saves it immediately and leaves the launch action unchanged.",
                            "按最近一次小组件预览列出。点开卡位选择图标后立即保存，启动动作保持不变。"))
+        }
+    }
+}
+
+private struct IconReplacementView: View {
+    let review: IconTransfer.Review
+    let replace: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(review.impact.changes) { change in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(change.title).font(.body.weight(.medium))
+                            Text(Copy.text("\(change.cardName) · Position \(change.position + 1)",
+                                           "\(change.cardName) · 位置 \(change.position + 1)"))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            Label(change.missing
+                                  ? Copy.text("Will show the name only", "将只显示名称")
+                                  : Copy.text("Will use a different app’s icon", "将匹配到另一个 App 的图标"),
+                                  systemImage: change.missing ? "textformat" : "arrow.left.arrow.right")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }.padding(.vertical, 3)
+                    }
+                } header: {
+                    Text(review.url.lastPathComponent).textCase(nil)
+                } footer: {
+                    Text(Copy.text("Based on the last widget preview for each card. Launch actions won't change. Keep your current icons if this file came from another phone.",
+                                   "按每张卡片最近一次预览核对。启动动作不会改变。如果文件来自另一台手机，建议保留现有图标。"))
+                }
+                Section {
+                    Button(Copy.text("Keep current icons", "保留现有图标")) { dismiss() }
+                        .accessibilityIdentifier("keepCurrentIcons")
+                    Button(Copy.text("Replace index anyway", "仍然替换索引"), role: .destructive, action: replace)
+                        .accessibilityIdentifier("replaceIndex")
+                }
+            }
+            .navigationTitle(Copy.text("Review icon changes", "核对图标变化"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(Copy.text("Cancel", "取消")) { dismiss() }
+                }
+            }
         }
     }
 }
