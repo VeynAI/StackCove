@@ -148,3 +148,85 @@ final class StoreIconInteractionTests: XCTestCase {
         return try XCTUnwrap(nil, "Place the small StackCove widget with Maps and Calendar in its first row on a Home Screen page.")
     }
 }
+
+#if targetEnvironment(simulator)
+/// Opt in only on a disposable English iPhone 14 with the 4×4 fixture from docs/quality.md.
+final class FullWidgetInteractionTests: XCTestCase {
+    private let app = XCUIApplication()
+    private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    private let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
+    private let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STACKCOVE_FULL_GRID_FIXTURE"] == "1",
+                          "Requires a prepared 16-action simulator widget.")
+        continueAfterFailure = false
+        app.launch()
+        XCUIDevice.shared.press(.home)
+        XCTAssertEqual(home.frame.size, CGSize(width: 390, height: 844))
+    }
+
+    func testFullGridKeepsBothLaunchTargetsAndItsEditGap() throws {
+        for (x, y, target) in [(0.19, 0.142, files), (0.805, 0.441, calendar)] {
+            try findFixture()
+            point(x, y).tap()
+            XCTAssertTrue(target.wait(for: .runningForeground, timeout: 18))
+            XCUIDevice.shared.press(.home)
+        }
+        try findFixture()
+        point(0.5, 0.303).tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8))
+        XCTAssertTrue(app.buttons["saveCard"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["slot.15"].exists)
+    }
+
+    func testEditFullGridViaBlankHomeScreenSpace() throws {
+        try findFixture()
+        // Enter edit mode away from any action, then tap a populated position.
+        point(0.16, 0.82).press(forDuration: 1.2)
+        let done = home.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        point(0.805, 0.441).tap()
+        let first = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Position 1'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 45))
+        XCTAssertNotEqual(calendar.state, .runningForeground)
+        XCTAssertNotEqual(files.state, .runningForeground)
+        XCUIDevice.shared.press(.home)
+        if done.waitForExistence(timeout: 2) { done.tap() }
+    }
+
+    private func point(_ x: Double, _ y: Double) -> XCUICoordinate {
+        home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    private func findFixture() throws {
+        for x in [0.14, 0.14, 0.88, 0.88, 0.88] {
+            let elements = flatten(try home.snapshot())
+            // The Home Screen supplies the widget frame in screen coordinates.
+            // WidgetKit exposes each button relative to the widget's own bounds.
+            if let widget = elements.first(where: {
+                $0.label == "StackCove" && (15...30).contains($0.frame.minX)
+                    && (55...80).contains($0.frame.minY) && $0.frame.height > 360
+            }) {
+                let positions = flatten(widget).filter {
+                    $0.elementType == .button && !$0.label.isEmpty && $0.frame.width < 100
+                }
+                XCTAssertEqual(positions.count, 16)
+                XCTAssertEqual(Set(positions.map(\.label)).count, 16)
+                XCTAssertTrue(positions.allSatisfy { min($0.frame.width, $0.frame.height) >= 44 })
+                let ordered = positions.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+                XCTAssertEqual(ordered.first?.label, "Files")
+                XCTAssertEqual(ordered.last?.label, "Calendar")
+                return
+            }
+            point(x, 0.8).press(forDuration: 0.05, thenDragTo: point(1 - x, 0.8))
+        }
+        XCTFail("Place the configured StackCove 4×4 at the top of a Home Screen page.")
+    }
+
+    private func flatten(_ root: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+        [root] + root.children.flatMap { flatten($0) }
+    }
+}
+#endif

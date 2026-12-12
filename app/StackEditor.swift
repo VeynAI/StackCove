@@ -120,8 +120,8 @@ struct CardEditor: View {
                         Text(contents.hasSnapshot && !contents.slots.isEmpty
                              ? Copy.text("This preview shows the last widget to refresh. Saving reorders all widgets using this card. Position numbers in Edit Widget stay the same.",
                                          "预览来自最近刷新的小组件。保存会改变所有使用此卡片的小组件顺序，系统中的位置编号保持不变。")
-                             : Copy.text("To assign apps, touch and hold the widget on your Home Screen and choose Edit Widget.",
-                                         "在主屏幕长按卡片，点「编辑小组件」为对应编号选择 App。"))
+                             : Copy.text("Touch and hold a blank area of the Home Screen. When the icons jiggle, tap the widget to assign apps.",
+                                         "长按主屏幕空白处，等图标开始晃动后轻点小组件，为对应编号选择 App。"))
                     }
                 }
             } else { Text(AppSelectionGuide.instructions) }

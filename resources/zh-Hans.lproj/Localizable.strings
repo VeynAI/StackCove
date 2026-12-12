@@ -20,5 +20,7 @@
 "Position 14" = "位置 14";
 "Position 15" = "位置 15";
 "Position 16" = "位置 16";
-"For each position, choose Open App… first, then pick the app." = "点任一位置，先选「打开App…」，再选要启动的 App。";
+"Up to 4 apps. Choose a card, then select Open App… for each position." = "最多放 4 个 App。先选卡片，再点任一位置，选择「打开 App…」。";
+"Up to 8 apps. Choose a card, then select Open App… for each position." = "最多放 8 个 App。先选卡片，再点任一位置，选择「打开 App…」。";
+"Up to 16 apps. Choose a card, then select Open App… for each position." = "最多放 16 个 App。先选卡片，再点任一位置，选择「打开 App…」。";
 "Choose a card. App selection requires iOS 27." = "选择一张卡片。为位置选择 App 需要 iOS 27。";

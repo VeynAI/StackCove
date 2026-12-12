@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 enum WidgetContent {
-    case card(StackCard), preview, create, choose, removed, sizeChanged, unavailable
+    case card(StackCard), placeholder, gallery, create, choose, removed, sizeChanged, unavailable
 }
 
 struct CardEntry<Configuration: CardConfiguration>: TimelineEntry {
@@ -18,10 +18,14 @@ struct CardTimeline<Configuration: CardConfiguration>: AppIntentTimelineProvider
     let size: CardSize
 
     func placeholder(in context: Context) -> CardEntry<Configuration> {
-        CardEntry(content: .preview, configuration: Configuration())
+        CardEntry(content: .placeholder, configuration: Configuration())
     }
     func snapshot(for configuration: Configuration, in context: Context) async -> CardEntry<Configuration> {
-        context.isPreview ? placeholder(in: context) : await entry(for: configuration, refresh: false)
+        // The gallery must never reveal the user's cards or actions. A Home
+        // Screen placeholder must also never suggest that a position is set.
+        guard context.isPreview else { return await entry(for: configuration, refresh: false) }
+        if #available(iOS 27, *) { return CardEntry(content: .gallery, configuration: Configuration()) }
+        return placeholder(in: context)
     }
     func timeline(for configuration: Configuration, in context: Context) async -> Timeline<CardEntry<Configuration>> {
         let entry = await entry(for: configuration, refresh: true)
@@ -88,11 +92,17 @@ struct WidgetFace<Slot: View>: View {
                     CardFace(size: size) { visual, side in slot(order[visual], side) }
                 }
                 .widgetURL(StackRoute.card(card.id).url)
-            case .preview:
-                CardFace(size: size) { _, _ in Color.clear }
+            case .placeholder:
+                Color.clear
+            case .gallery:
+                CardFace(size: size) { index, side in
+                    GalleryIcon(index: index, side: side)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: size.description))
             case .create: message("rectangle", Copy.text("Create a \(size.dimensions) card", "创建 \(size.dimensions) 卡片"), Copy.text("Tap to open StackCove.", "轻点打开栈湾。"), .createSized(size))
             case .sizeChanged: message("rectangle.expand.vertical", Copy.text("Card size changed", "卡片尺寸已更改"), Copy.text("Add the matching widget on your Home Screen.", "请在桌面添加对应尺寸的组件。"), .library)
-            case .choose: message("rectangle.stack", Copy.text("Choose a card", "选择卡片"), Copy.text("Touch and hold, then choose Edit Widget.", "长按组件，在「编辑小组件」中选择卡片。"), .library)
+            case .choose: message("rectangle.stack", Copy.text("Choose a card", "选择卡片"), Copy.text("In Home Screen edit mode, tap this widget.", "在主屏幕编辑模式下轻点此组件。"), .library)
             case .removed: message("rectangle.stack.badge.minus", Copy.text("Card removed", "卡片已移除"), Copy.text("Choose a new card in Edit Widget.", "在「编辑小组件」中重新选择卡片。"), .library)
             case .unavailable: message("lock", Copy.text("Cards unavailable", "暂时无法读取卡片"), Copy.text("Unlock iPhone and open StackCove.", "解锁 iPhone 后打开栈湾。"), .library)
             }
@@ -118,12 +128,47 @@ private extension CardSize {
         case .large: .systemLarge
         }
     }
+    var galleryDescription: LocalizedStringKey {
+        switch self {
+        case .small: "Up to 4 apps. Choose a card, then select Open App… for each position."
+        case .medium: "Up to 8 apps. Choose a card, then select Open App… for each position."
+        case .large: "Up to 16 apps. Choose a card, then select Open App… for each position."
+        }
+    }
     var galleryTitle: LocalizedStringKey {
         switch self {
         case .small: "StackCove 2×2"
         case .medium: "StackCove 4×2"
         case .large: "StackCove 4×4"
         }
+    }
+}
+
+/// These symbols only describe the grid. They are not selectable or launchable.
+private struct GalleryIcon: View {
+    let index: Int
+    let side: CGFloat
+    private static let samples: [(symbol: String, color: UInt32)] = [
+        ("location.fill", 0x176D97), ("headphones", 0xA14363),
+        ("book.closed.fill", 0xA45722), ("camera.fill", 0x40546A),
+        ("paperplane.fill", 0x6651A2), ("leaf.fill", 0x217661),
+        ("cloud.fill", 0x266993), ("heart.fill", 0xAC455C),
+        ("moon.stars.fill", 0x4E52A0), ("tram.fill", 0x36556E),
+        ("flag.fill", 0x167462), ("cup.and.saucer.fill", 0x935931),
+        ("waveform", 0xAB475F), ("photo.fill", 0x336AA0),
+        ("pencil", 0x965A1D), ("folder.fill", 0x20746B)
+    ]
+
+    var body: some View {
+        let sample = Self.samples[index % Self.samples.count]
+        ZStack {
+            SlotIconShape().fill(Color(cardRGB: sample.color).gradient)
+            Image(systemName: sample.symbol)
+                .font(.system(size: side * 0.43, weight: .medium))
+                .foregroundStyle(.white)
+                .widgetAccentable()
+        }
+        .frame(width: side, height: side)
     }
 }
 
@@ -212,7 +257,7 @@ private func interactiveCard<Intent: AppSlotConfiguration>(_ intent: Intent.Type
         }
     }
     .configurationDisplayName(size.galleryTitle)
-    .description("For each position, choose Open App… first, then pick the app.")
+    .description(size.galleryDescription)
     .supportedFamilies([size.family])
     .contentMarginsDisabled()
 }

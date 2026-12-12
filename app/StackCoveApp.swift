@@ -194,8 +194,8 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 9) {
                 Text(example.size.description).font(.body.weight(.medium))
                 if #available(iOS 27, *) {
-                    Text(Copy.text("Save a card, then add a StackCove widget of the same size to your Home Screen. Choose Open App in Edit Widget to fill a position.",
-                                   "保存卡片后，在主屏幕添加同尺寸的栈湾小组件。长按进入「编辑小组件」，选择位置，再点「打开 App」。"))
+                    Text(Copy.text("Save the card and add a widget of the same size. While the icons jiggle, tap the widget, choose the card, then choose Open App for a position.",
+                                   "保存后，在主屏幕添加同尺寸的栈湾小组件。趁图标还在晃动，轻点组件绑定卡片，再点一个位置，选「打开 App」。"))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }

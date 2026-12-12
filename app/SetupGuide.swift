@@ -4,7 +4,7 @@ enum AppSelectionGuide {
     static var instructions: String {
         if #available(iOS 27, *) {
             return Copy.text("In Edit Widget, tap a position. Under Get Started, choose Open App…, then search for the app. Picking an app on the first screen shows its actions.",
-                             "在「编辑小组件」中点一个位置。在「开始使用」里点「打开App…」，再搜索要启动的 App。如果看到某个 App 的操作列表，返回上一层，选「打开App…」。")
+                             "在「编辑小组件」中点一个位置。在「开始使用」里点「打开 App…」，再搜索要启动的 App。如果看到某个 App 的操作列表，返回上一层，选「打开 App…」。")
         }
         return Copy.text("You can place cards on this iPhone. Selecting and opening apps from their positions requires iOS 27 or later.",
                          "这台 iPhone 可以摆放卡片。为卡位选择并启动 App 需要 iOS 27 或更高版本。")
@@ -49,7 +49,7 @@ struct SetupGuide: View {
         List {
             Section(Copy.text("On your iPhone", "在 iPhone 上操作")) {
                 step("1.circle", Copy.text("Choose a widget size", "选择组件尺寸"), Copy.text("Touch and hold the Home Screen. Choose Edit → Add Widget, then find StackCove and select the size of your card.", "长按主屏幕空白处，选择「编辑」→「添加小组件」，搜索「栈湾」，添加与卡片尺寸一致的组件。"))
-                step("2.circle", Copy.text("Choose its card", "绑定卡片"), Copy.text("Touch and hold the space between icons until the menu appears. Lift your finger, choose Edit Widget, then select a card.", "按住图标之间的空隙，等菜单出现后再松手，点「编辑小组件」并选择卡片。"))
+                step("2.circle", Copy.text("Choose its card", "绑定卡片"), Copy.text("While the icons are jiggling, tap the widget and choose a card. To edit it later, touch and hold a blank area of the Home Screen first.", "趁图标还在晃动，轻点栈湾小组件并选择卡片。以后想更换 App，先长按主屏幕空白处，等图标开始晃动后再点小组件。"))
                 step("3.circle", Copy.text("Fill the positions", "为卡位选择 App"), AppSelectionGuide.instructions)
                 if #available(iOS 27, *) {
                     Text(Copy.text("For device icons, open Device icons in StackCove and import the index exported from your paired iPhone by StackCove Mac or StackCove Windows. Unmatched positions show the selected name and can still launch the app.", "要显示设备图标，请用 Mac 或 Windows 助手从配对的 iPhone 导出索引，在栈湾的「设备图标」中导入。没有匹配的卡位显示所选名称，仍可启动 App。"))
