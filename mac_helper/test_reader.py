@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import hashlib
 import io
 import json
 import plistlib
@@ -95,6 +97,23 @@ class DeviceExportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(target.read_bytes(), original)
             self.assertEqual(list(target.parent.iterdir()), [target])
 
+    async def test_changed_payload_cannot_replace_previous_index(self):
+        data = io.BytesIO()
+        Image.new("RGB", (192, 192), "blue").save(data, "PNG")
+
+        def corrupt(source, dest):
+            payload = bytearray(source.read())
+            payload[-1] ^= 1
+            dest.write(payload)
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(reader.shutil, "copyfileobj", corrupt):
+            target = Path(directory, "existing.stackcoveindex")
+            target.write_bytes(b"original")
+            with self.assertRaisesRegex(ValueError, "校验失败"):
+                await write_index([{"bundleID": "a"}], AsyncMock(return_value=data.getvalue()), target)
+            self.assertEqual(target.read_bytes(), b"original")
+            self.assertEqual(list(target.parent.iterdir()), [target])
+
     async def test_cancellation_at_last_progress_callback_cannot_commit(self):
         data = io.BytesIO()
         Image.new("RGB", (192, 192), "blue").save(data, "PNG")
@@ -178,7 +197,10 @@ class DeviceExportTests(unittest.IsolatedAsyncioTestCase):
                 length, = struct.unpack(">I", f.read(4))
                 manifest = f.read(length)
                 self.assertNotIn(b"do not export", manifest)
-                entries = json.loads(manifest)["apps"]
+                document = json.loads(manifest)
+                self.assertEqual(base64.b64decode(document["iconDataSHA256"]),
+                                 hashlib.sha256(output.read_bytes()[f.tell():]).digest())
+                entries = document["apps"]
                 for entry in entries:
                     if entry["iconBytes"]:
                         icon = Image.open(io.BytesIO(f.read(entry["iconBytes"])))

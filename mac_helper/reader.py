@@ -1,6 +1,7 @@
 """Export installed app identities and device-supplied icons over an existing pairing."""
 import argparse
 import asyncio
+import base64
 import hashlib
 import io
 import json
@@ -199,6 +200,7 @@ async def write_index(apps, read_icon, output, fallback_icon=None, *, progress=N
         raise ValueError("应用记录超过文件格式上限。")
     with tempfile.TemporaryFile() as images:
         count = 0
+        icon_data = hashlib.sha256()
         for position, app in enumerate(apps, 1):
             # Some local readers return immediately. Yield so a user cancellation
             # can still interrupt a sequence of cache hits or missing entries.
@@ -209,23 +211,34 @@ async def write_index(apps, read_icon, output, fallback_icon=None, *, progress=N
                 png = icon_png(await fallback_icon(app["bundleID"]))
             app["iconBytes"] = len(png)
             images.write(png)
+            icon_data.update(png)
             count += bool(png)
             if progress:
                 progress(position, len(apps), count)
         if require_icons and not count:
             raise ValueError("iPhone 没有返回可用图标。请解锁后重试。")
-        manifest = json.dumps({"format": FORMAT, "version": 2, "apps": apps}, ensure_ascii=False,
-                              separators=(",", ":")).encode()
+        manifest = json.dumps({
+            "format": FORMAT, "version": 2, "apps": apps,
+            "iconDataSHA256": base64.b64encode(icon_data.digest()).decode("ascii"),
+        }, ensure_ascii=False, separators=(",", ":")).encode()
         if len(manifest) > 16 * 1024 * 1024:
             raise ValueError("应用索引目录过大。")
         await asyncio.sleep(0)
+        header = MAGIC + struct.pack(">I", len(manifest)) + manifest
+        size = images.tell()
         images.seek(0)
         with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as dest:
             temporary = Path(dest.name)
         try:
-            with temporary.open("wb") as dest:
-                dest.write(MAGIC + struct.pack(">I", len(manifest)) + manifest)
+            with temporary.open("w+b") as dest:
+                dest.write(header)
                 shutil.copyfileobj(images, dest)
+                written = dest.tell()
+                dest.seek(0)
+                if (written != len(header) + size or dest.read(len(header)) != header
+                        or hashlib.file_digest(dest, "sha256").digest() != icon_data.digest()):
+                    raise ValueError("图标索引写入校验失败，已保留原文件。")
+            await asyncio.sleep(0)
             temporary.replace(output)
         finally:
             temporary.unlink(missing_ok=True)

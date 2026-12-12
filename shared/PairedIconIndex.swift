@@ -37,6 +37,8 @@ struct PairedIconIndex {
         let format: String
         let version: Int
         var generation: UUID?
+        // Optional for older version 2 exports. Hash the concatenated PNGs in manifest order.
+        var iconDataSHA256: Data?
         let apps: [Entry]
     }
     struct Entry: Codable {

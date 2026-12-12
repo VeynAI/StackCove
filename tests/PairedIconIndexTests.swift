@@ -1,3 +1,4 @@
+import CryptoKit
 import UIKit
 import XCTest
 @testable import StackCove
@@ -44,9 +45,11 @@ final class PairedIconIndexTests: XCTestCase {
         XCTAssertEqual(duplicate.match("飞书"), .ambiguous)
     }
 
-    private func bundle(_ entries: [(String, String, [String], Data)]) throws -> Data {
+    private func bundle(_ entries: [(String, String, [String], Data)], digest: Data? = nil) throws -> Data {
         let apps: [[String: Any]] = entries.map { ["name": $0.0, "bundleID": $0.1, "aliases": $0.2, "iconBytes": $0.3.count] }
-        let manifest = try JSONSerialization.data(withJSONObject: ["format": PairedIconIndex.format, "version": 2, "apps": apps])
+        var document: [String: Any] = ["format": PairedIconIndex.format, "version": 2, "apps": apps]
+        if let digest { document["iconDataSHA256"] = digest.base64EncodedString() }
+        let manifest = try JSONSerialization.data(withJSONObject: document)
         var bytes = Data("SCICON2\n".utf8)
         withUnsafeBytes(of: UInt32(manifest.count).bigEndian) { bytes.append(contentsOf: $0) }
         bytes.append(manifest)
@@ -58,6 +61,40 @@ final class PairedIconIndexTests: XCTestCase {
         UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { context in
             color.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        }
+    }
+
+    func testTransportDigestCoversValidReorderedPNGsAndReusedIcons() throws {
+        let (store, source, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let blue = png(.blue), red = png(.red)
+        let normal: [(String, String, [String], Data)] = [
+            ("Blue", "one", [], blue), ("Empty", "other", [], Data()), ("Red", "two", [], red)
+        ]
+        let reversed: [(String, String, [String], Data)] = [
+            ("Blue", "one", [], red), ("Empty", "other", [], Data()), ("Red", "two", [], blue)
+        ]
+        let digest = Data(SHA256.hash(data: blue + red))
+        // Old v2 exports still import. A checked export can reuse both matching images.
+        try bundle(normal).write(to: source)
+        _ = try store.importFile(source)
+        try bundle(normal, digest: digest).write(to: source)
+        var reused = 0
+        let active = try store.importFile(source) { reused = $0.reused }
+        XCTAssertEqual(reused, 2)
+        XCTAssertEqual(try store.importFile(source).generation, active.generation)
+        let original = try store.contents()
+        let prior = try XCTUnwrap(store.previousIndex(for: active)?.generation)
+        for bad in [try bundle(reversed, digest: digest),
+                    try bundle(normal, digest: Data(SHA256.hash(data: red + blue))),
+                    try bundle(normal, digest: digest.dropLast())] {
+            try bad.write(to: source)
+            XCTAssertThrowsError(try store.importFile(source)) { error in
+                guard case IconImportError.checksumMismatch = error else { return XCTFail("Unexpected error: \(error)") }
+            }
+            XCTAssertEqual(try store.contents(), original)
+            XCTAssertEqual(store.previousIndex(for: active)?.generation, prior)
+            XCTAssertEqual(store.image("one", in: active), try StoreArtwork.thumbnail(from: blue))
         }
     }
 

@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import hashlib
 import io
 import json
 import struct
@@ -91,7 +93,10 @@ class WindowsExportTests(unittest.IsolatedAsyncioTestCase):
             icons.assert_called_once_with(phone_rsd)
             with dest.open("rb") as index:
                 self.assertEqual(index.read(8), reader.MAGIC)
-                items = json.loads(index.read(struct.unpack(">I", index.read(4))[0]))["apps"]
+                manifest = json.loads(index.read(struct.unpack(">I", index.read(4))[0]))
+                self.assertEqual(base64.b64decode(manifest["iconDataSHA256"]),
+                                 hashlib.sha256(dest.read_bytes()[index.tell():]).digest())
+                items = manifest["apps"]
                 self.assertEqual([item["name"] for item in items].count("认证"), 2)
                 for item in items:
                     image = index.read(item["iconBytes"])

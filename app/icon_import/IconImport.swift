@@ -11,12 +11,15 @@ struct IconImportProgress: Equatable {
 }
 
 enum IconImportError: LocalizedError {
-    case noArtwork, invalidPrevious
+    case noArtwork, invalidPrevious, checksumMismatch
     var errorDescription: String? {
         switch self {
         case .noArtwork:
             Copy.text("This file has no icons. Your current icons are still available. Export again from your unlocked iPhone.",
                       "这份文件没有图标，已保留当前索引。请解锁 iPhone 后重新导出。")
+        case .checksumMismatch:
+            Copy.text("The icon data changed in transit. Send the original file again. Your current icons are unchanged.",
+                      "图标数据校验失败。请重新传送原文件，现有图标已保留。")
         case .invalidPrevious:
             Copy.text("The previous index is unavailable. Import the original file again.",
                       "上次的索引已不可用，请重新导入原文件。")
@@ -172,6 +175,10 @@ extension PairedIconIndexStore {
             let raw = try Self.read(length, from: handle)
             var document = try JSONDecoder().decode(PairedIconIndex.Document.self, from: raw)
             guard document.version == 2 else { throw CocoaError(.fileReadCorruptFile) }
+            if let digest = document.iconDataSHA256, digest.count != SHA256.Digest.byteCount {
+                throw IconImportError.checksumMismatch
+            }
+            var payloadHash: SHA256? = document.iconDataSHA256 == nil ? nil : SHA256()
             let generation = UUID()
             document.generation = generation
             let index = try PairedIconIndex(document)
@@ -196,6 +203,7 @@ extension PairedIconIndexStore {
                 if let count = app.iconBytes, count > 0 {
                     try autoreleasepool {
                         let png = try Self.read(count, from: handle)
+                        payloadHash?.update(data: png)
                         let id = app.bundleID
                         let fingerprint = Data(SHA256.hash(data: png))
                         if let oldID = old?.generation, let stamp = priorReceipt?.icons[id],
@@ -218,6 +226,10 @@ extension PairedIconIndexStore {
             }
             guard (try handle.read(upToCount: 1))?.isEmpty != false else { throw CocoaError(.fileReadCorruptFile) }
             try Task.checkCancellation()
+            if let expectedHash = document.iconDataSHA256, let payloadHash,
+               Data(payloadHash.finalize()) != expectedHash {
+                throw IconImportError.checksumMismatch
+            }
             if let old, priorReceipt?.manifest == receipt.manifest, reused.count == index.iconCount {
                 return old
             }
