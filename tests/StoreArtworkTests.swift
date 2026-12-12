@@ -1,8 +1,29 @@
+import SwiftUI
 import UIKit
 import XCTest
 @testable import StackCove
 
 final class StoreArtworkTests: XCTestCase {
+    func testPrimaryTintRemainsReadableOnLightAndDarkMaterial() {
+        func luminance(_ color: Color, in environment: EnvironmentValues) -> Double {
+            let rgb = color.resolve(in: environment)
+            func linear(_ channel: Float) -> Double {
+                let value = Double(channel)
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return linear(rgb.red) * 0.2126 + linear(rgb.green) * 0.7152 + linear(rgb.blue) * 0.0722
+        }
+        for style in [ColorScheme.light, .dark] {
+            var environment = EnvironmentValues()
+            environment.colorScheme = style
+            let foreground = luminance(.cove, in: environment)
+            let surface = luminance(Color(white: style == .light ? 0.94 : 0.23), in: environment)
+            let ratio = (max(foreground, surface) + 0.05) / (min(foreground, surface) + 0.05)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5)
+            XCTAssertGreaterThanOrEqual(1.05 / (luminance(.coveAction, in: environment) + 0.05), 4.5)
+        }
+    }
+
     func testDeviceIconsSeparateForegroundFromLightAndDarkBackgrounds() throws {
         for (background, ink) in [(UIColor.white, UIColor.systemBlue),
                                   (UIColor.black, UIColor.lightGray)] {

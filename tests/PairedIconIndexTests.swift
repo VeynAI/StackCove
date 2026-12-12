@@ -198,3 +198,241 @@ final class PairedIconIndexTests: XCTestCase {
                        try XCTUnwrap(store.image(ids[1], in: partial)))
     }
 }
+
+extension PairedIconIndexTests {
+    @MainActor
+    func testMissingIconReviewSearchAndPickerFollowEachCorrection() async throws {
+        let (store, url, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let entries = [("Authenticator", "app.1", ["A Authenticator"], png(.red)),
+                       ("Authenticator", "app.2", ["B Authenticator"], png(.blue))]
+        try bundle(entries).write(to: url)
+        var refreshes = 0
+        let transfer = IconTransfer(store: store) { refreshes += 1 }
+        await transfer.start(.importing(url))
+        let index = try XCTUnwrap(transfer.index)
+        let generation = try XCTUnwrap(index.generation)
+        XCTAssertEqual(refreshes, 1)
+        await transfer.start(.importing(url))
+        XCTAssertEqual(refreshes, 1)
+        var card = StackCard(name: "登录", size: .small)
+        let snapshot = WidgetPreviewSnapshot(size: .small, titles: ["Authenticator", "Authenticator", nil, nil])
+        try store.savePreview(snapshot, for: card.id)
+        let search = CardSearchIndex(cards: [card], store: store)
+        XCTAssertTrue(search.includes(card.id, words: ["登录", "auth", "2x2"]))
+        XCTAssertFalse(search.includes(card.id, words: ["auth", "4x2"]))
+        XCTAssertEqual(IconReviewItem.scan([card], index: index, store: store).first?.missing.count, 2)
+        card.iconCorrections = [snapshot.occupied[0].id: "app.1", snapshot.occupied[1].id: "app.2"]
+        card.swapPositions(0, 3)
+        XCTAssertTrue(IconReviewItem.scan([card], index: index, store: store).isEmpty)
+        let preview = await CardContents.load(card: card, store: store)
+        XCTAssertEqual(preview.slots[0]?.title, "Authenticator")
+        XCTAssertNotNil(preview.icons[0])
+        XCTAssertNotNil(preview.icons[1])
+        XCTAssertNil(preview.icons[3])
+        try bundle([entries[1]]).write(to: url)
+        await transfer.start(.importing(url))
+        XCTAssertEqual(refreshes, 2)
+        XCTAssertEqual(transfer.previous?.generation, generation)
+        let partial = try XCTUnwrap(transfer.index)
+        let missing = IconReviewItem.scan([card], index: partial, store: store)
+        XCTAssertEqual(missing.first?.missing.map(\.position), [0])
+        XCTAssertTrue(store.issues(on: card.id).isEmpty)
+        await transfer.start(.reverting(try XCTUnwrap(partial.generation)))
+        XCTAssertEqual(transfer.index?.generation, generation)
+        XCTAssertNil(transfer.previous)
+        XCTAssertFalse(transfer.busy)
+        XCTAssertEqual(refreshes, 3)
+    }
+
+    private func makeStore() throws -> (PairedIconIndexStore, URL, URL) {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return (.init(file: root.appending(path: "index")), root.appending(path: "file"), root)
+    }
+
+    func testSelectiveImportRepairUndoAndInvalidation() throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let blue = png(.blue), red = png(.red)
+        let original = try bundle([("First", "a", [], blue), ("Second", "b", [], red)])
+        try original.write(to: input)
+        var updates: [IconImportProgress] = []
+        let first = try store.importFile(input) { updates.append($0) }
+        let firstID = try XCTUnwrap(first.generation)
+        XCTAssertEqual(updates.last, IconImportProgress(completed: 2, total: 2, reused: 0))
+        let same = try store.importFile(input) { updates.append($0) }
+        XCTAssertEqual(firstID, same.generation)
+        XCTAssertEqual(updates.last?.reused, 2)
+        XCTAssertNil(store.previousIndex(for: same))
+        try bundle([("First", "a", ["Uno"], blue), ("Second", "b", [], blue)]).write(to: input)
+        let second = try store.importFile(input) { updates.append($0) }
+        let secondID = try XCTUnwrap(second.generation)
+        XCTAssertEqual(updates.last?.reused, 1)
+        XCTAssertEqual(try store.load()?.match("uno"), .bundle("a"))
+        XCTAssertEqual(store.previousIndex(for: second)?.generation, firstID)
+        XCTAssertThrowsError(try store.undoImport(generation: firstID))
+        XCTAssertEqual(try store.undoImport(generation: secondID).generation, firstID)
+        XCTAssertNil(try store.load()?.match("uno"))
+        XCTAssertThrowsError(try store.undoImport(generation: secondID))
+        XCTAssertEqual(store.image("b", in: first), try StoreArtwork.thumbnail(from: red))
+        try Data("broken copy".utf8).write(to: store.imageFile("a", generation: firstID), options: .atomic)
+        try original.write(to: input)
+        let fixed = try store.importFile(input) { updates.append($0) }
+        XCTAssertEqual(updates.last?.reused, 1)
+        XCTAssertNotEqual(firstID, fixed.generation)
+        XCTAssertEqual(store.image("a", in: fixed), try StoreArtwork.thumbnail(from: blue))
+        XCTAssertThrowsError(try store.undoImport(generation: XCTUnwrap(fixed.generation)))
+        XCTAssertEqual(try store.load()?.generation, fixed.generation)
+    }
+
+    func testNoArtworkCannotReplaceUsableIndexAndCatalogSupportsAliases() throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try bundle([("First", "org.example.first", ["軟體庫"], png(.red)),
+                    ("Second", "org.other.missing", ["天空"], Data())]).write(to: input)
+        let first = try store.importFile(input)
+        let catalog = IconCatalog(index: first)
+        for query in ["ｆｉＲＳＴ", "软体", "軟體", "example"] {
+            XCTAssertEqual(catalog.results(matching: query).map(\.bundleID), ["org.example.first"])
+        }
+        XCTAssertEqual(catalog.results(matching: "", missingOnly: true).map(\.name), ["Second"])
+        for empty in [try index([("New", "c")]), try bundle([("New", "c", [], Data())])] {
+            try empty.write(to: input)
+            XCTAssertThrowsError(try store.importFile(input))
+            XCTAssertEqual(try store.load()?.generation, first.generation)
+        }
+    }
+
+    @MainActor
+    func testQuickIconFixTargetsTheExactActionAndRejectsStaleSelections() throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try bundle([("Authenticator", "one", [], png(.blue)), ("Authenticator", "two", [], png(.red)),
+                    ("Other", "no.art", [], Data())]).write(to: input)
+        let index = try store.importFile(input)
+        let id = try XCTUnwrap(index.generation)
+        let disk = StackDisk(directory: root)
+        var card = StackCard(name: "Login", size: .small)
+        card.swapPositions(0, 3)
+        try disk.write([card])
+        let preview = WidgetPreviewSnapshot(size: .small, titles: ["Authenticator", "Authenticator", nil, nil])
+        try store.savePreview(preview, for: card.id)
+        var refreshed: [CardSize] = []
+        let library = StackLibrary(disk: disk, icons: store) { refreshed.append($0) }
+        let first = preview.occupied[0], second = preview.occupied[1]
+        XCTAssertThrowsError(try library.correctIcon("one", for: first, on: card.id, generation: UUID()))
+        XCTAssertThrowsError(try library.correctIcon("no.art", for: first, on: card.id, generation: id))
+        XCTAssertTrue(refreshed.isEmpty)
+        try library.correctIcon("one", for: first, on: card.id, generation: id)
+        try library.correctIcon("two", for: second, on: card.id, generation: id)
+        let saved = try XCTUnwrap(try disk.read().first)
+        XCTAssertEqual(saved.orderedSlots, card.orderedSlots)
+        XCTAssertEqual(saved.iconCorrections, [first.id: "one", second.id: "two"])
+        XCTAssertTrue(IconReviewItem.scan([saved], index: index, store: store).isEmpty)
+        try library.correctIcon(nil, for: second, on: card.id, generation: id)
+        try store.savePreview(.init(size: .small, titles: ["Other", nil, nil, nil]), for: card.id)
+        XCTAssertThrowsError(try library.correctIcon("two", for: first, on: card.id, generation: id))
+        XCTAssertEqual(try disk.read().first?.iconCorrections, [first.id: "one"])
+        XCTAssertEqual(refreshed, [.small, .small, .small])
+    }
+
+    func testCardSearchIncludesOnlyUnambiguousOrChosenVendors() throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let image = png(.red)
+        try bundle([("飛書", "test.work", ["Feishu"], image),
+                    ("Authenticator", "test.one", ["Apex Authenticator"], image),
+                    ("Authenticator", "test.two", ["Sapphire Authenticator"], image)]).write(to: input)
+        _ = try store.importFile(input)
+        var card = StackCard(name: "日常", size: .small)
+        let snapshot = WidgetPreviewSnapshot(size: .small, titles: ["Feishu", "Authenticator", nil, nil])
+        try store.savePreview(snapshot, for: card.id)
+        let automatic = CardSearchIndex(cards: [card], store: store)
+        XCTAssertTrue(automatic.includes(card.id, words: ["日常", "飞书", "test.work"]))
+        XCTAssertFalse(automatic.includes(card.id, words: ["apex"]))
+        card.iconCorrections = [snapshot.occupied[1].id: "test.one"]
+        let manual = CardSearchIndex(cards: [card], store: store)
+        XCTAssertTrue(manual.includes(card.id, words: ["apex", "auth", "2x2"]))
+        XCTAssertFalse(manual.includes(card.id, words: ["sapphire"]))
+        XCTAssertEqual(IconCatalog.searchText(" ＡUTH   飛書"), "auth 飞书")
+    }
+
+    @MainActor
+    func testExplicitRemovalLeavesLayoutLabelsAndSourceFileAlone() async throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let card = StackCard(name: "Keep", size: .small, iconCorrections: ["choice": "app.1"])
+        let disk = StackDisk(directory: root)
+        try disk.write([card])
+        let snapshot = WidgetPreviewSnapshot(size: .small, titles: ["Maps", nil, nil, nil])
+        try store.savePreview(snapshot, for: card.id)
+        try bundle([("One", "app.1", [], png(.red))]).write(to: input)
+        let first = try store.importFile(input)
+        let replacement = try bundle([("One", "app.1", [], png(.blue))])
+        try replacement.write(to: input)
+        let second = try store.importFile(input)
+        XCTAssertThrowsError(try store.removeIndex(matching: first.generation))
+        XCTAssertEqual(try store.load()?.generation, second.generation)
+        var refreshes = 0
+        let transfer = IconTransfer(store: store) { refreshes += 1 }
+        await transfer.load()
+        XCTAssertNotNil(transfer.previous)
+        XCTAssertTrue(transfer.hasIndexFiles)
+        await transfer.removeIndex()
+        XCTAssertNil(transfer.index)
+        XCTAssertNil(transfer.previous)
+        XCTAssertFalse(transfer.busy)
+        XCTAssertFalse(transfer.hasIndexFiles)
+        XCTAssertNil(try store.load())
+        XCTAssertNil(store.image("app.1", in: first))
+        XCTAssertNil(store.image("app.1", in: second))
+        XCTAssertEqual(try disk.read(), [card])
+        XCTAssertEqual(store.preview(for: card.id, size: .small), snapshot)
+        XCTAssertEqual(try Data(contentsOf: input), replacement)
+        XCTAssertEqual(refreshes, 1)
+        await transfer.start(.importing(input))
+        XCTAssertEqual(transfer.index?.iconCount, 1)
+        XCTAssertNil(transfer.previous)
+        XCTAssertEqual(refreshes, 2)
+    }
+
+    func testDamagedBatchCannotPublishAndProgressNeverRunsAhead() throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let blue = png(.blue)
+        try bundle([("First", "a", [], blue)]).write(to: input)
+        let first = try store.importFile(input)
+        let entries: [(String, String, [String], Data)] = (0..<24).map {
+            ("App \($0)", "app.\($0)", [], $0 == 11 ? Data("not a PNG".utf8) : blue)
+        }
+        try bundle(entries).write(to: input)
+        var progress: [Int] = []
+        XCTAssertThrowsError(try store.importFile(input) { progress.append($0.completed) })
+        XCTAssertEqual(progress, [1, 8])
+        XCTAssertEqual(try store.load()?.generation, first.generation)
+        XCTAssertNotNil(store.image("a", in: first))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.images.path),
+                       [try XCTUnwrap(first.generation).uuidString])
+        try bundle(entries + [entries[0]]).write(to: input)
+        XCTAssertThrowsError(try store.importFile(input))
+    }
+
+    func testCancelledImportDiscardsStagingWithoutRetiringPublishedFiles() async throws {
+        let (store, input, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try bundle([("First", "a", [], png(.red))]).write(to: input)
+        let original = try store.importFile(input)
+        try bundle([("Changed", "a", [], png(.green)), ("Extra", "b", [], png(.yellow))]).write(to: input)
+        let task = Task.detached {
+            try store.importFile(input) { _ in withUnsafeCurrentTask { $0?.cancel() } }
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Cancelled job published")
+        } catch is CancellationError {}
+        XCTAssertEqual(try store.load()?.generation, original.generation)
+        let folders = try FileManager.default.contentsOfDirectory(atPath: store.images.path)
+        XCTAssertEqual(folders, [try XCTUnwrap(original.generation).uuidString])
+    }
+}

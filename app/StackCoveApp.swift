@@ -9,37 +9,38 @@ struct StackCoveApp: App {
 }
 
 struct LibraryView: View {
+    private enum Destination: Identifiable {
+        case editor(StackCard), guide, icons, list, layouts(CardBackup)
+        var id: String {
+            switch self {
+            case let .editor(card): card.id.uuidString
+            case .guide: "guide"
+            case .icons: "icons"
+            case .list: "list"
+            case .layouts: "layouts"
+            }
+        }
+    }
+
     let library: StackLibrary
-    @State private var editor: StackCard?
-    @State private var showGuide = false
-    @State private var showIconImport = false
+    @State private var destination: Destination?
     @State private var incomingIndex: URL?
     @State private var deletion: StackCard?
     @State private var message: String?
-    @State private var pendingRoute: StackRoute?
-    @Environment(\.colorScheme) private var scheme
+    @State private var pendingURL: URL?
+    @State private var revision = 0
+    @State private var example = StackCard()
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var reading = false
+    @State private var archive: CardBackup?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Namespace private var cardTransition
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    HStack(alignment: .center, spacing: 9) {
-                        Image("CoveMark").resizable().frame(width: 31, height: 31)
-                            .background(Color.cove.gradient, in: .rect(cornerRadius: 8))
-                        Text(Copy.text("StackCove", "栈湾")).font(.subheadline.weight(.semibold))
-                        Spacer()
-                        if #available(iOS 27, *) {
-                            Button { showIconImport = true } label: { Image(systemName: "macbook.and.iphone").font(.title3) }
-                                .accessibilityLabel(Copy.text("Device icons", "设备图标"))
-                                .accessibilityIdentifier("openIconImport")
-                        }
-                        Button { showGuide = true } label: { Image(systemName: "questionmark.circle").font(.title3) }
-                            .accessibilityLabel(Copy.text("Home Screen guide", "桌面添加指南"))
-                    }
-                    Text(Copy.text("Your cards", "我的卡片")).font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 16) {
                     if #unavailable(iOS 27) {
                         Text(AppSelectionGuide.instructions)
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -51,127 +52,209 @@ struct LibraryView: View {
                             Button(Copy.text("Try again", "重试")) { library.reload() }
                         }
                     } else if library.cards.isEmpty {
-                        emptyState
+                        firstCard
                     } else {
-                        ForEach(library.cards) { card in
-                            HStack(alignment: .top, spacing: 8) {
-                                Button { editor = card } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text(card.selectionTitle)
-                                            .font(.system(.headline, design: .rounded, weight: .medium))
-                                            .lineLimit(1)
-                                        CardPreview(card: card)
-                                    }
-                                    .contentShape(Rectangle())
-                                }.buttonStyle(CovePressStyle())
-                                .matchedTransitionSource(id: card.id, in: cardTransition)
-                                .accessibilityLabel(card.selectionTitle).accessibilityIdentifier("card.\(card.id)")
-                                Menu {
-                                    Button(Copy.text("Edit card", "编辑卡片")) { editor = card }
-                                    if let index = library.cards.firstIndex(where: { $0.id == card.id }) {
-                                        if index > 0 { Button(Copy.text("Move up", "上移")) { move(card, by: -1) } }
-                                        if index + 1 < library.cards.count { Button(Copy.text("Move down", "下移")) { move(card, by: 1) } }
-                                    }
-                                    Button(Copy.text("Delete card", "删除卡片"), role: .destructive) { deletion = card }
-                                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 32) }
-                                .accessibilityLabel(Copy.text("Card actions", "卡片操作"))
-                                .accessibilityIdentifier("actions.\(card.id)")
-                                .foregroundStyle(.secondary)
-                            }
-                        }
+                        LibraryCards(library: library, revision: revision, transition: cardTransition,
+                                     edit: { destination = .editor($0) }, remove: { deletion = $0 },
+                                     onError: { message = $0.localizedDescription })
                     }
-                }.padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 18)
+                }
+                .frame(maxWidth: 390).padding(.horizontal, 20).padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
             }
-            .background {
-                LinearGradient(colors: scheme == .dark ? [Color(red: 0.04, green: 0.13, blue: 0.14), Color(.systemBackground)] : [Color(red: 0.88, green: 0.96, blue: 0.94), Color(red: 0.98, green: 0.98, blue: 0.96)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            .scrollDismissesKeyboard(.immediately)
+            .refreshable {
+                library.reload()
+                revision &+= 1
             }
+            .navigationTitle(Copy.text("StackCove", "栈湾"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
             .safeAreaInset(edge: .bottom) {
-                if library.loadError == nil {
-                    Button { editor = StackCard() } label: {
+                if library.loadError == nil && library.cards.isEmpty {
+                    Button {
+                        destination = .editor(StackCard(size: example.size))
+                    } label: {
                         Label(Copy.text("New card", "新建卡片"), systemImage: "plus")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 41)
-                    }.buttonStyle(.glassProminent).padding(.horizontal, 22).padding(.bottom, 5)
+                            .font(.body.weight(.medium)).frame(maxWidth: 340, minHeight: 36)
+                    }
+                    .buttonStyle(.glassProminent).tint(.coveAction).padding(.horizontal, 20).padding(.bottom, 6)
                     .accessibilityIdentifier("newCard")
                 }
             }
+            .disabled(reading)
+            .accessibilityHidden(destination != nil)
+            .overlay { if reading { ProgressView() } }
         }
-        .sheet(item: $editor) { request in
-            if !reduced, library.cards.contains(where: { $0.id == request.id }) {
-                CardEditor(card: request, library: library)
-                    .navigationTransition(.zoom(sourceID: request.id, in: cardTransition))
-            } else {
-                CardEditor(card: request, library: library)
+        .sheet(item: $destination, onDismiss: didDismiss) { sheet in
+            switch sheet {
+            case .list: CardListView(library: library)
+            case .guide: NavigationStack { SetupGuide() }
+            case .icons: LibraryIconImportView(incomingIndex: $incomingIndex, library: library)
+            case let .layouts(backup): CardRestoreView(backup: backup, library: library)
+            case let .editor(card):
+                if !reduced, library.cards.contains(where: { $0.id == card.id }) {
+                    CardEditor(card: card, library: library)
+                        .navigationTransition(.zoom(sourceID: card.id, in: cardTransition))
+                } else {
+                    CardEditor(card: card, library: library)
+                }
             }
         }
-        .sheet(isPresented: $showIconImport, onDismiss: { incomingIndex = nil }) {
-            LibraryIconImportView(incomingIndex: $incomingIndex)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.stackCoveCards]) { selection in
+            switch selection {
+            case let .success(url): readBackup(url)
+            case let .failure(error): showFileError(error)
+            }
         }
-        .sheet(isPresented: $showGuide) { NavigationStack { SetupGuide() } }
+        .fileExporter(isPresented: $exporting, document: archive, contentType: .stackCoveCards,
+                      defaultFilename: CardBackup.filename()) { result in
+            archive = nil
+            if case let .failure(error) = result { showFileError(error) }
+        }
         .alert(Copy.text("Delete card?", "删除卡片？"), isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), presenting: deletion) { card in
             Button(Copy.text("Delete", "删除"), role: .destructive) {
                 do { try library.delete(card) } catch { message = error.localizedDescription }
             }
             Button(Copy.text("Cancel", "取消"), role: .cancel) {}
         } message: { card in
-            if let title = card.visibleTitle {
-                Text(Copy.text("Widgets for “\(title)” will need another card.", "绑定「\(title)」的组件需要重新选择卡片。"))
-            } else {
-                Text(Copy.text("Widgets using this card will need another card.", "使用这张卡片的组件需要重新选择卡片。"))
-            }
+            Text(Copy.text("Widgets using “\(card.selectionTitle)” will need another card. Undo the last deletion from the library menu before closing StackCove.",
+                           "使用「\(card.selectionTitle)」的小组件需重新选卡。关闭栈湾前可在左上角菜单撤销最近一次删除。"))
         }
         .alert(Copy.text("StackCove", "栈湾"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button(Copy.text("Close", "关闭"), role: .cancel) {}
         } message: { Text(message ?? "") }
         .onOpenURL { url in
-            if url.isFileURL, url.pathExtension.lowercased() == "stackcoveindex" {
-                if #available(iOS 27, *) {
-                    incomingIndex = url
-                    showIconImport = true
-                } else {
-                    message = Copy.text("Device icons require iOS 27 or later.", "使用设备图标需要 iOS 27 或更高版本。")
-                }
-                return
-            }
-            guard let route = StackRoute(url: url) else { return }
-            pendingRoute = route
+            pendingURL = url
             if UIApplication.shared.applicationState == .active { openPendingRoute() }
         }
+        .onChange(of: reading || exporting || importing || message != nil || deletion != nil) { _, blocked in
+            if !blocked { openPendingRoute() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            revision &+= 1
             openPendingRoute()
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 18) {
-            Image("CoveMark").resizable().scaledToFit().frame(width: 162, height: 162)
-                .accessibilityHidden(true)
-            VStack(spacing: 8) {
-                Text(Copy.text("Your first card", "你的第一张卡片")).font(.title2.bold())
-                Text(Copy.text("Choose a card size, then add it to your Home Screen.", "选择卡片尺寸，再把它添加到主屏幕。"))
-                    .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .frame(maxWidth: 270)
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            Menu {
+                Button { destination = .list } label: {
+                    Label(Copy.text("Card list", "卡片清单"), systemImage: "list.bullet")
+                }.accessibilityIdentifier("cardList").disabled(library.cards.isEmpty || library.loadError != nil)
+                if library.lastDeletion != nil {
+                    Button {
+                        do { try library.undoDeletion() } catch { message = error.localizedDescription }
+                    } label: { Label(Copy.text("Undo delete", "撤销删除"), systemImage: "arrow.uturn.backward") }
+                }
+                Button {
+                    archive = CardBackup(cards: library.cards)
+                    exporting = true
+                } label: { Label(Copy.text("Export layouts", "导出卡片布局"), systemImage: "square.and.arrow.up") }
+                    .disabled(library.cards.isEmpty || library.loadError != nil)
+                Button { importing = true } label: {
+                    Label(Copy.text("Import layouts", "导入卡片布局"), systemImage: "square.and.arrow.down")
+                }.disabled(library.loadError != nil)
+            } label: { Image(systemName: "ellipsis") }
+            .accessibilityLabel(Copy.text("Library menu", "卡片菜单")).accessibilityIdentifier("libraryMenu")
+            Button { destination = .guide } label: { Image(systemName: "questionmark.circle") }
+                .accessibilityLabel(Copy.text("Home Screen guide", "桌面添加指南"))
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if #available(iOS 27, *) {
+                Button { destination = .icons } label: { Image(systemName: "macbook.and.iphone") }
+                    .accessibilityLabel(Copy.text("Device icons", "设备图标"))
+                    .accessibilityIdentifier("openIconImport")
             }
-        }.padding(.vertical, 35).frame(maxWidth: .infinity)
-    }
-
-    private func openPendingRoute() {
-        guard let route = pendingRoute else { return }
-        pendingRoute = nil
-        switch route {
-        case .library: showGuide = true
-        case .create: editor = StackCard()
-        case let .createSized(size): editor = StackCard(size: size)
-        case let .card(id):
-            editor = library.cards.first { $0.id == id }
-            if editor == nil { showGuide = true }
-        case let .legacyStack(id):
-            let ids = (try? StackDisk.shared().legacyCardIDs(for: id)) ?? []
-            editor = ids.compactMap { id in library.cards.first { $0.id == id } }.first
-            if editor == nil { showGuide = true }
+            if !library.cards.isEmpty && library.loadError == nil {
+                Button { destination = .editor(StackCard()) } label: {
+                    Label(Copy.text("New card", "新建卡片"), systemImage: "plus")
+                }
+                .buttonStyle(.glassProminent).tint(.coveAction)
+                .accessibilityIdentifier("newCard")
+            }
         }
     }
 
-    private func move(_ card: StackCard, by offset: Int) {
-        do { try library.move(card, by: offset) } catch { message = error.localizedDescription }
+    private var firstCard: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(Copy.text("Your first card", "你的第一张卡片"))
+                .font(.system(.largeTitle, design: .rounded, weight: .medium)).accessibilityAddTraits(.isHeader)
+            Picker(Copy.text("Size", "尺寸"), selection: $example.size) {
+                ForEach(CardSize.allCases, id: \.self) { size in
+                    Text(verbatim: size.dimensions).accessibilityLabel(size.description).tag(size)
+                }
+            }.pickerStyle(.segmented).accessibilityIdentifier("exampleSize")
+            Button { destination = .editor(StackCard(size: example.size)) } label: {
+                CardPreview(card: example)
+            }
+            .buttonStyle(CovePressStyle()).accessibilityLabel(example.size.description)
+            .animation(reduced ? nil : .easeInOut(duration: 0.20), value: example.size)
+            VStack(alignment: .leading, spacing: 9) {
+                Text(example.size.description).font(.body.weight(.medium))
+                if #available(iOS 27, *) {
+                    Text(Copy.text("Save a card, then add a StackCove widget of the same size to your Home Screen. Choose Open App in Edit Widget to fill a position.",
+                                   "保存卡片后，在主屏幕添加同尺寸的栈湾小组件。长按进入「编辑小组件」，选择位置，再点「打开 App」。"))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }.padding(.top, 18).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func didDismiss() {
+        incomingIndex = nil
+        revision &+= 1
+        openPendingRoute()
+    }
+
+    private func openPendingRoute() {
+        guard let url = pendingURL else { return }
+        if case let .editor(current) = destination, StackRoute(url: url) == .card(current.id) {
+            pendingURL = nil
+            return
+        }
+        guard destination == nil, !reading, !exporting, !importing, message == nil, deletion == nil else { return }
+        pendingURL = nil
+        if url.isFileURL {
+            switch url.pathExtension.lowercased() {
+            case "stackcovecards": readBackup(url)
+            case "stackcoveindex":
+                if #available(iOS 27, *) {
+                    incomingIndex = url
+                    destination = .icons
+                } else {
+                    message = Copy.text("Device icons require iOS 27 or later.", "使用设备图标需要 iOS 27 或更高版本。")
+                }
+            default: break
+            }
+            return
+        }
+        guard let route = StackRoute(url: url) else { return }
+        switch route {
+        case .library: destination = .guide
+        case .create: destination = .editor(StackCard())
+        case let .createSized(size): destination = .editor(StackCard(size: size))
+        case let .card(id): destination = library.cards.first { $0.id == id }.map(Destination.editor) ?? .guide
+        case let .legacyStack(id):
+            let ids = (try? StackDisk.shared().legacyCardIDs(for: id)) ?? []
+            destination = ids.compactMap { id in library.cards.first { $0.id == id } }.first.map(Destination.editor) ?? .guide
+        }
+    }
+
+    private func readBackup(_ url: URL) {
+        guard !reading else { return }
+        reading = true
+        Task {
+            defer { reading = false }
+            do {
+                let backup = try await Task.detached { try CardBackup(reading: url) }.value
+                destination = .layouts(backup)
+            } catch { showFileError(error) }
+        }
+    }
+
+    private func showFileError(_ error: Error) {
+        if (error as NSError).code != NSUserCancelledError { message = error.localizedDescription }
     }
 }

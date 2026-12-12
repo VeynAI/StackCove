@@ -35,13 +35,14 @@ struct CardTimeline<Configuration: CardConfiguration>: AppIntentTimelineProvider
         guard case let .card(card) = entry.content, #available(iOS 27, *),
               let selected = configuration as? any AppSlotConfiguration else { return entry }
         guard let store = PairedIconIndexStore.shared else { return entry }
+        let snapshot = WidgetPreviewSnapshot(size: size, titles: selected.slots.map { target in
+            target.map { String(localized: $0.displayRepresentation.title) }
+        })
+        if refresh { try? store.savePreview(snapshot, for: card.id) }
         do {
-            guard let bytes = try store.contents() else { return entry }
-            let index = try PairedIconIndex(data: bytes)
-            for (position, target) in selected.slots.enumerated() {
-                guard let target else { continue }
-                let slot = IconSlotIssue(position: position, title: String(localized: target.displayRepresentation.title))
-                entry.images[position] = store.image(for: slot, on: card, in: index, recordIssues: refresh)
+            guard snapshot.titles.contains(where: { $0 != nil }), let index = try store.load() else { return entry }
+            for slot in snapshot.occupied {
+                entry.images[slot.position] = store.image(for: slot, on: card, in: index, recordIssues: refresh)
             }
         } catch {
             // Preserve the configured launch buttons if the shared file is temporarily inaccessible.
@@ -79,8 +80,14 @@ struct WidgetFace<Slot: View>: View {
             switch content {
             case let .card(card):
                 let order = card.orderedSlots
-                CardFace(size: size) { visual, side in slot(order[visual], side) }
-                    .widgetURL(StackRoute.card(card.id).url)
+                ZStack {
+                    // An explicit edit target covers the gutters. With widgetURL
+                    // alone, SpringBoard may route a near miss to a nearby action.
+                    Link(destination: StackRoute.card(card.id).url) { Color.clear.contentShape(.rect) }
+                        .accessibilityHidden(true)
+                    CardFace(size: size) { visual, side in slot(order[visual], side) }
+                }
+                .widgetURL(StackRoute.card(card.id).url)
             case .preview:
                 CardFace(size: size) { _, _ in Color.clear }
             case .create: message("rectangle", Copy.text("Create a \(size.dimensions) card", "创建 \(size.dimensions) 卡片"), Copy.text("Tap to open StackCove.", "轻点打开栈湾。"), .createSized(size))
@@ -129,17 +136,16 @@ private struct SlotIconShape: Shape {
 
 private struct SlotPressStyle: ButtonStyle {
     let side: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduced
+
     func makeBody(configuration: Configuration) -> some View {
-        // Keep the artwork full size and leave a margin between adjacent shortcut buttons.
+        // WidgetKit can include a label's oversized overlay in its interaction
+        // bounds. Keep the artwork outside the button and the feedback inside.
         let hitSide = min(side, max(44, side * 0.75))
-        Color.clear
+        configuration.label
             .frame(width: hitSide, height: hitSide)
-            .overlay {
-                configuration.label.frame(width: side, height: side)
-                    .brightness(configuration.isPressed ? -0.28 : 0)
-                    .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
-                    .allowsHitTesting(false)
+            .background {
+                SlotIconShape().fill(.black.opacity(configuration.isPressed ? 0.24 : 0))
+                    .scaleEffect(configuration.isPressed ? side / hitSide : 1)
             }
             .contentShape(.interaction, SlotIconShape())
     }
@@ -179,7 +185,7 @@ private struct SlotLabel: View {
                     .shadow(color: accented ? .clear : .black.opacity(scheme == .dark ? 0.24 : 0.14), radius: 1.4, y: 1)
                     .frame(width: side, height: side)
             } else {
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(title).font(.subheadline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.7)
                     .multilineTextAlignment(.center)
             }
         }
@@ -191,11 +197,15 @@ private func interactiveCard<Intent: AppSlotConfiguration>(_ intent: Intent.Type
     AppIntentConfiguration(kind: size.widgetKind, intent: intent, provider: CardTimeline<Intent>(size: size)) { entry in
         WidgetFace(content: entry.content, size: size) { index, side in
             if let target = entry.configuration.slots[index] {
-                Button(intent: RunSystemShortcutIntent(shortcut: target)) {
+                ZStack {
                     SlotLabel(title: target.displayRepresentation.title, images: entry.images[index], side: side)
+                        .frame(width: side, height: side)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    Button(intent: RunSystemShortcutIntent(shortcut: target)) { Color.clear }
+                        .buttonStyle(SlotPressStyle(side: side))
+                        .accessibilityLabel(Text(target.displayRepresentation.title))
                 }
-                .buttonStyle(SlotPressStyle(side: side))
-                .accessibilityLabel(Text(target.displayRepresentation.title))
             } else {
                 Color.clear.accessibilityHidden(true)
             }

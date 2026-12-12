@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Divider } from "@/components/base/divider/divider";
 import { host, platform, type Counts, type MissingApp, type Phone, type Result } from "./host";
-import mark from "../../resources/Assets.xcassets/CoveMark.imageset/mark.svg?inline";
+import mark from "../../branding/CoveMark.imageset/mark.svg?inline";
 import "./app.css";
 
 type Phase = "scanning" | "idle" | "choosing" | "reading" | "stopping" | "stopped" | "finished" | "failed";

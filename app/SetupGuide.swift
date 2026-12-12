@@ -59,6 +59,19 @@ struct SetupGuide: View {
             }
             HelperDownloads()
             Section {
+                if #available(iOS 27, *) {
+                    step("arrow.left.arrow.right", Copy.text("Swap positions", "交换位置"),
+                         Copy.text("Open a card. Drag one position onto another, or tap two positions. Save to update the widget. The original Position numbers in Edit Widget stay attached to the same actions.",
+                                   "打开卡片，拖动或依次轻点两格，保存后桌面会更新。系统「编辑小组件」的原位置编号仍对应原来的动作。"))
+                }
+                step("list.bullet", Copy.text("Find and reorder cards", "查找和整理卡片"),
+                     Copy.text("Search for a card by its label or size. Open Card list from the top-left menu to change the order. On iOS 27, you can also search by app and export a text checklist of the last widget positions.",
+                               "可以按标签或尺寸搜索。在首页左上角打开「卡片清单」可调整顺序。iOS 27 起还可以按 App 搜索，并导出最近一次小组件预览的位置清单。"))
+                step("square.and.arrow.up", Copy.text("Back up layouts", "备份卡片布局"),
+                     Copy.text("Use the library menu to export or import layouts. A file contains labels, sizes, colors, position order and manual icon choices. After moving to a new phone, import its own icon index and set up widget actions on the Home Screen.",
+                               "在首页左上角菜单导出或导入布局。备份包含标签、尺寸、颜色、位置顺序和手选图标的标识。换机后请导入新设备的图标索引，在主屏幕重新配置启动动作。"))
+            }
+            Section {
                 Link(Copy.text("Privacy policy", "隐私政策"), destination: URL(string: "https://stackcove-support.pages.dev/privacy")!)
                 Link(Copy.text("Support", "技术支持"), destination: URL(string: "https://stackcove-support.pages.dev/")!)
             }
@@ -71,7 +84,7 @@ struct SetupGuide: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol).foregroundStyle(Color.cove).font(.title3)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.headline)
+                Text(title).font(.body.weight(.medium))
                 Text(description).font(.subheadline).foregroundStyle(.secondary)
             }
         }.padding(.vertical, 4)

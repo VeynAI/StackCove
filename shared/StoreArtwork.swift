@@ -5,14 +5,23 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum IconName {
+    private static let locale = Locale(identifier: "en_US_POSIX")
+    private static let hex = Array("0123456789abcdef".utf8)
+
     static func normalize(_ value: String) -> String {
-        value.folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        value.folding(options: [.caseInsensitive, .widthInsensitive], locale: locale)
             .precomposedStringWithCanonicalMapping
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
     static func digest(_ bytes: Data) -> String {
-        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        var encoded: [UInt8] = []
+        encoded.reserveCapacity(64)
+        for byte in SHA256.hash(data: bytes) {
+            encoded.append(hex[Int(byte >> 4)])
+            encoded.append(hex[Int(byte & 15)])
+        }
+        return String(decoding: encoded, as: UTF8.self)
     }
 }
 

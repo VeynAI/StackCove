@@ -64,6 +64,44 @@ struct StackCard: Identifiable, Codable, Equatable {
         return saved + slots.filter { !seen.contains($0) }
     }
 
+    // A smaller preview can temporarily hide fields. Keep their locations so
+    // moving a visible pair does not scramble the original, larger layout.
+    mutating func swapPositions(_ first: Int, _ second: Int) {
+        let visible = orderedSlots
+        guard visible.indices.contains(first), visible.indices.contains(second), first != second else { return }
+        var order = slotOrder ?? visible
+        var seen = Set<Int>()
+        order = order.filter { (0..<CardSize.large.capacity).contains($0) && seen.insert($0).inserted }
+        order += visible.filter { !seen.contains($0) }
+        guard let a = order.firstIndex(of: visible[first]), let b = order.firstIndex(of: visible[second]) else { return }
+        order.swapAt(a, b)
+        slotOrder = order.elementsEqual(order.indices) ? nil : order
+    }
+
+    mutating func restorePositionOrder(from saved: Self) {
+        guard id == saved.id else { return }
+        slotOrder = saved.slotOrder
+    }
+
+    mutating func resetPositionOrder() {
+        slotOrder = nil
+    }
+
+    mutating func setIconChoice(_ bundleID: String?, for slotID: String) {
+        var choices = iconCorrections ?? [:]
+        choices[slotID] = bundleID
+        iconCorrections = choices.isEmpty ? nil : choices
+    }
+
+    func copyForNewCard() -> Self {
+        var copy = self
+        copy.id = UUID()
+        copy.name = visibleTitle.map { Copy.text("\($0) copy", "\($0) 副本") } ?? ""
+        // The new widget will have its own shortcuts, even if labels happen to match.
+        copy.iconCorrections = nil
+        return copy
+    }
+
     var cardRGB: UInt32 { tintRGB ?? CoveTint.teal.rawValue }
     var visibleTitle: String? {
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
